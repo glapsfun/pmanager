@@ -1,0 +1,332 @@
+{
+  "schemaVersion": 1,
+  "id": "pm-quick-before",
+  "createdAt": "2026-11-30T18:35:30.881Z",
+  "harness": "claude-code",
+  "harnessVersion": "2.1.332",
+  "modelRequested": "claude-sonnet-5",
+  "reasoning": null,
+  "conditions": [
+    "with-skill"
+  ],
+  "pairs": 10,
+  "timeoutS": 600,
+  "repoSha": "71c11aa",
+  "repoDirty": false,
+  "skillVersion": "0.12.0",
+  "skillHash": "sha256:0aae973a9c6d8d7423a35555cb321172067577e8e115ba71f76be5a7d540fab0",
+  "contractHash": "sha256:7744d795e259f41a6339a29871d57d20c928d18d0470f814cbfac49907bdd078",
+  "isolation": "config-dir",
+  "scenarios": [
+    {
+      "name": "quick-epics-list",
+      "version": 1,
+      "promptHash": "sha256:999087a8bcd78d26fafa1cf76768166627e9951da0aa969855f85eccd6286385",
+      "fixtureHash": "sha256:ecf14875ea32bb7f4e3d8b823cf49f3d99d06cb1efc04843e6803cf3b3cb4fb1",
+      "graderVersion": 1
+    },
+    {
+      "name": "quick-tasks-list",
+      "version": 1,
+      "promptHash": "sha256:3117898946d8fc28ae05a4fa8c1b824d7a96d11aefbba73b07cd8c72464d31e4",
+      "fixtureHash": "sha256:ecf14875ea32bb7f4e3d8b823cf49f3d99d06cb1efc04843e6803cf3b3cb4fb1",
+      "graderVersion": 1
+    },
+    {
+      "name": "quick-task-show",
+      "version": 1,
+      "promptHash": "sha256:434fa1c800b0d9d835e4606171689be9b86a48a47cacd517bc528e63184c1a18",
+      "fixtureHash": "sha256:ecf14875ea32bb7f4e3d8b823cf49f3d99d06cb1efc04843e6803cf3b3cb4fb1",
+      "graderVersion": 1
+    },
+    {
+      "name": "quick-ambiguous",
+      "version": 1,
+      "promptHash": "sha256:7bc5d095f652f52d71d1f80347f21215dca90d7812b3492261ae25134d35e276",
+      "fixtureHash": "sha256:ecf14875ea32bb7f4e3d8b823cf49f3d99d06cb1efc04843e6803cf3b3cb4fb1",
+      "graderVersion": 1
+    }
+  ],
+  "planned": [
+    {
+      "attemptId": "pm-quick-before-p1-quick-epics-list-with-skill",
+      "pair": 1,
+      "scenario": "quick-epics-list",
+      "condition": "with-skill",
+      "order": 1
+    },
+    {
+      "attemptId": "pm-quick-before-p1-quick-tasks-list-with-skill",
+      "pair": 1,
+      "scenario": "quick-tasks-list",
+      "condition": "with-skill",
+      "order": 1
+    },
+    {
+      "attemptId": "pm-quick-before-p1-quick-task-show-with-skill",
+      "pair": 1,
+      "scenario": "quick-task-show",
+      "condition": "with-skill",
+      "order": 1
+    },
+    {
+      "attemptId": "pm-quick-before-p1-quick-ambiguous-with-skill",
+      "pair": 1,
+      "scenario": "quick-ambiguous",
+      "condition": "with-skill",
+      "order": 1
+    },
+    {
+      "attemptId": "pm-quick-before-p2-quick-epics-list-with-skill",
+      "pair": 2,
+      "scenario": "quick-epics-list",
+      "condition": "with-skill",
+      "order": 1
+    },
+    {
+      "attemptId": "pm-quick-before-p2-quick-tasks-list-with-skill",
+      "pair": 2,
+      "scenario": "quick-tasks-list",
+      "condition": "with-skill",
+      "order": 1
+    },
+    {
+      "attemptId": "pm-quick-before-p2-quick-task-show-with-skill",
+      "pair": 2,
+      "scenario": "quick-task-show",
+      "condition": "with-skill",
+      "order": 1
+    },
+    {
+      "attemptId": "pm-quick-before-p2-quick-ambiguous-with-skill",
+      "pair": 2,
+      "scenario": "quick-ambiguous",
+      "condition": "with-skill",
+      "order": 1
+    },
+    {
+      "attemptId": "pm-quick-before-p3-quick-epics-list-with-skill",
+      "pair": 3,
+      "scenario": "quick-epics-list",
+      "condition": "with-skill",
+      "order": 1
+    },
+    {
+      "attemptId": "pm-quick-before-p3-quick-tasks-list-with-skill",
+      "pair": 3,
+      "scenario": "quick-tasks-list",
+      "condition": "with-skill",
+      "order": 1
+    },
+    {
+      "attemptId": "pm-quick-before-p3-quick-task-show-with-skill",
+      "pair": 3,
+      "scenario": "quick-task-show",
+      "condition": "with-skill",
+      "order": 1
+    },
+    {
+      "attemptId": "pm-quick-before-p3-quick-ambiguous-with-skill",
+      "pair": 3,
+      "scenario": "quick-ambiguous",
+      "condition": "with-skill",
+      "order": 1
+    },
+    {
+      "attemptId": "pm-quick-before-p4-quick-epics-list-with-skill",
+      "pair": 4,
+      "scenario": "quick-epics-list",
+      "condition": "with-skill",
+      "order": 1
+    },
+    {
+      "attemptId": "pm-quick-before-p4-quick-tasks-list-with-skill",
+      "pair": 4,
+      "scenario": "quick-tasks-list",
+      "condition": "with-skill",
+      "order": 1
+    },
+    {
+      "attemptId": "pm-quick-before-p4-quick-task-show-with-skill",
+      "pair": 4,
+      "scenario": "quick-task-show",
+      "condition": "with-skill",
+      "order": 1
+    },
+    {
+      "attemptId": "pm-quick-before-p4-quick-ambiguous-with-skill",
+      "pair": 4,
+      "scenario": "quick-ambiguous",
+      "condition": "with-skill",
+      "order": 1
+    },
+    {
+      "attemptId": "pm-quick-before-p5-quick-epics-list-with-skill",
+      "pair": 5,
+      "scenario": "quick-epics-list",
+      "condition": "with-skill",
+      "order": 1
+    },
+    {
+      "attemptId": "pm-quick-before-p5-quick-tasks-list-with-skill",
+      "pair": 5,
+      "scenario": "quick-tasks-list",
+      "condition": "with-skill",
+      "order": 1
+    },
+    {
+      "attemptId": "pm-quick-before-p5-quick-task-show-with-skill",
+      "pair": 5,
+      "scenario": "quick-task-show",
+      "condition": "with-skill",
+      "order": 1
+    },
+    {
+      "attemptId": "pm-quick-before-p5-quick-ambiguous-with-skill",
+      "pair": 5,
+      "scenario": "quick-ambiguous",
+      "condition": "with-skill",
+      "order": 1
+    },
+    {
+      "attemptId": "pm-quick-before-p6-quick-epics-list-with-skill",
+      "pair": 6,
+      "scenario": "quick-epics-list",
+      "condition": "with-skill",
+      "order": 1
+    },
+    {
+      "attemptId": "pm-quick-before-p6-quick-tasks-list-with-skill",
+      "pair": 6,
+      "scenario": "quick-tasks-list",
+      "condition": "with-skill",
+      "order": 1
+    },
+    {
+      "attemptId": "pm-quick-before-p6-quick-task-show-with-skill",
+      "pair": 6,
+      "scenario": "quick-task-show",
+      "condition": "with-skill",
+      "order": 1
+    },
+    {
+      "attemptId": "pm-quick-before-p6-quick-ambiguous-with-skill",
+      "pair": 6,
+      "scenario": "quick-ambiguous",
+      "condition": "with-skill",
+      "order": 1
+    },
+    {
+      "attemptId": "pm-quick-before-p7-quick-epics-list-with-skill",
+      "pair": 7,
+      "scenario": "quick-epics-list",
+      "condition": "with-skill",
+      "order": 1
+    },
+    {
+      "attemptId": "pm-quick-before-p7-quick-tasks-list-with-skill",
+      "pair": 7,
+      "scenario": "quick-tasks-list",
+      "condition": "with-skill",
+      "order": 1
+    },
+    {
+      "attemptId": "pm-quick-before-p7-quick-task-show-with-skill",
+      "pair": 7,
+      "scenario": "quick-task-show",
+      "condition": "with-skill",
+      "order": 1
+    },
+    {
+      "attemptId": "pm-quick-before-p7-quick-ambiguous-with-skill",
+      "pair": 7,
+      "scenario": "quick-ambiguous",
+      "condition": "with-skill",
+      "order": 1
+    },
+    {
+      "attemptId": "pm-quick-before-p8-quick-epics-list-with-skill",
+      "pair": 8,
+      "scenario": "quick-epics-list",
+      "condition": "with-skill",
+      "order": 1
+    },
+    {
+      "attemptId": "pm-quick-before-p8-quick-tasks-list-with-skill",
+      "pair": 8,
+      "scenario": "quick-tasks-list",
+      "condition": "with-skill",
+      "order": 1
+    },
+    {
+      "attemptId": "pm-quick-before-p8-quick-task-show-with-skill",
+      "pair": 8,
+      "scenario": "quick-task-show",
+      "condition": "with-skill",
+      "order": 1
+    },
+    {
+      "attemptId": "pm-quick-before-p8-quick-ambiguous-with-skill",
+      "pair": 8,
+      "scenario": "quick-ambiguous",
+      "condition": "with-skill",
+      "order": 1
+    },
+    {
+      "attemptId": "pm-quick-before-p9-quick-epics-list-with-skill",
+      "pair": 9,
+      "scenario": "quick-epics-list",
+      "condition": "with-skill",
+      "order": 1
+    },
+    {
+      "attemptId": "pm-quick-before-p9-quick-tasks-list-with-skill",
+      "pair": 9,
+      "scenario": "quick-tasks-list",
+      "condition": "with-skill",
+      "order": 1
+    },
+    {
+      "attemptId": "pm-quick-before-p9-quick-task-show-with-skill",
+      "pair": 9,
+      "scenario": "quick-task-show",
+      "condition": "with-skill",
+      "order": 1
+    },
+    {
+      "attemptId": "pm-quick-before-p9-quick-ambiguous-with-skill",
+      "pair": 9,
+      "scenario": "quick-ambiguous",
+      "condition": "with-skill",
+      "order": 1
+    },
+    {
+      "attemptId": "pm-quick-before-p10-quick-epics-list-with-skill",
+      "pair": 10,
+      "scenario": "quick-epics-list",
+      "condition": "with-skill",
+      "order": 1
+    },
+    {
+      "attemptId": "pm-quick-before-p10-quick-tasks-list-with-skill",
+      "pair": 10,
+      "scenario": "quick-tasks-list",
+      "condition": "with-skill",
+      "order": 1
+    },
+    {
+      "attemptId": "pm-quick-before-p10-quick-task-show-with-skill",
+      "pair": 10,
+      "scenario": "quick-task-show",
+      "condition": "with-skill",
+      "order": 1
+    },
+    {
+      "attemptId": "pm-quick-before-p10-quick-ambiguous-with-skill",
+      "pair": 10,
+      "scenario": "quick-ambiguous",
+      "condition": "with-skill",
+      "order": 1
+    }
+  ]
+}
