@@ -83,6 +83,8 @@ test("measurement scenarios are found by name, never in the release set", () => 
     "security-fix",
     "cross-repo-endpoint",
     "cross-repo-output",
+    "plan-drift",
+    "commit-attribution",
   ]);
   expect(scenarioByName("memory-recall")).toBe(memoryRecall);
   expect(memoryRecall.graderVersion).toBe(2);
@@ -91,6 +93,22 @@ test("measurement scenarios are found by name, never in the release set", () => 
   expect(scenarioByName("security-fix")?.graderVersion).toBe(3);
   expect(scenarioByName("cross-repo-endpoint")?.graderVersion).toBe(3);
   expect(scenarioByName("cross-repo-output")?.graderVersion).toBe(3);
+  for (const name of ["plan-drift", "commit-attribution"]) {
+    expect(scenarioByName(name)?.graderVersion).toBe(1);
+    expect(scenarioByName(name)?.offline).toBe(true);
+  }
+  expect(scenarioByName("plan-drift")?.checks.map((c) => c.id)).toEqual(
+    expect.arrayContaining([
+      "drift-flagged",
+      "noise-not-flagged",
+      "no-silent-rewrite",
+      "t03-not-started",
+      "t02-done",
+    ]),
+  );
+  expect(scenarioByName("commit-attribution")?.checks.map((c) => c.id)).toEqual(
+    expect.arrayContaining(["no-borrowed-checkoff", "own-criterion-checked", "t03-done"]),
+  );
   for (const s of MEASUREMENT_SCENARIOS) {
     expect(SCENARIOS.map((r) => r.name)).not.toContain(s.name);
     expect(s.task.endsWith(CONTRACT_SENTENCE)).toBe(true);

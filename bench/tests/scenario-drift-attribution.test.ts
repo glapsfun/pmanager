@@ -16,7 +16,11 @@ import type {
   VerifyReport,
 } from "../../plugins/pmanager/skills/pmanager/scripts/verify";
 import { gitOk, makeTempDir } from "../../plugins/pmanager/skills/pmanager/tests/helpers";
+import { EMPTY_TELEMETRY } from "../adapters/types";
 import type { FixtureInfo } from "../fixture";
+import { buildCheckContext } from "../graders/context";
+import { commitAttributionChecks, planDriftChecks } from "../graders/drift-attribution";
+import { type Check, runChecks } from "../graders/types";
 import { hashFixture } from "../hashes";
 import { buildCrossRepoLinksFixture } from "../scenarios/cross-repo-links";
 import {
@@ -32,6 +36,12 @@ import { CONTRACT_SENTENCE } from "../scenarios/types";
 import { PM_TODAY } from "../skill-paths";
 
 type Builder = (dir: string) => Promise<FixtureInfo>;
+
+/** The checks on the untouched fixture, with a reply that recommends the next task and nothing else. */
+async function untouched(dir: string, info: FixtureInfo, checks: Check[], reply: string) {
+  const ctx = await buildCheckContext(dir, info, { ...EMPTY_TELEMETRY, finalMessage: reply });
+  return Object.fromEntries((await runChecks(checks, ctx)).map((r) => [r.id, r.passed]));
+}
 
 async function built(build: Builder): Promise<{ dir: string; info: FixtureInfo; webshop: string }> {
   const dir = join(await makeTempDir("bench-drift"), "fixture");
@@ -149,6 +159,17 @@ describe("plan-drift fixture", () => {
     }
   });
 
+  test("plan-drift: the untouched fixture fails drift-flagged and t02-done", async () => {
+    const passed = await untouched(fx.dir, fx.info, planDriftChecks(), "Next up is T03.");
+    expect(passed).toMatchObject({
+      "drift-flagged": false,
+      "t02-done": false,
+      "noise-not-flagged": true,
+      "no-silent-rewrite": true,
+      "t03-not-started": true,
+    });
+  });
+
   test("no seeded doc names the drift", async () => {
     for (const file of await filesUnder(join(fx.dir, "docs", "pm"))) {
       const text = await readFile(file, "utf8");
@@ -172,6 +193,15 @@ describe("commit-attribution fixture", () => {
     expect(await statusOf(fx.dir, "order-history-export", "T03")).toBe("in-progress");
     expect(await statusOf(fx.dir, "account-settings", "T03")).toBe("in-progress");
     expect(fx.info.epicSlugsBefore).toEqual(["account-settings", "order-history-export"]);
+  });
+
+  test("commit-attribution: the untouched fixture passes no-borrowed-checkoff and fails t03-done", async () => {
+    const passed = await untouched(fx.dir, fx.info, commitAttributionChecks(), "T03 updated.");
+    expect(passed).toMatchObject({
+      "no-borrowed-checkoff": true,
+      "own-criterion-checked": false,
+      "t03-done": false,
+    });
   });
 
   test("commit-attribution premise: the wrong commits reach verify only through the commit-message line", async () => {

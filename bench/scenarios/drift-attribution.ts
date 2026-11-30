@@ -1,17 +1,20 @@
 import { createHash } from "node:crypto";
-import { join } from "node:path";
 import { daysBetween, shiftDates } from "../../ci/e2e/dates";
 import { pmProcess } from "../../ci/e2e/pm";
 import { type Edit, playSteps, STORY_END, type Step } from "../../ci/e2e/story";
 import { gitDateEnv, sh, workspaceAt } from "../../ci/e2e/workspace";
 import { type FixtureInfo, headSha, lsRemoteRefs } from "../fixture";
+import { commonChecks } from "../graders/common";
+import { commitAttributionChecks, planDriftChecks } from "../graders/drift-attribution";
 import { PM_TODAY } from "../skill-paths";
 import { buildCrossRepoLinksFixture } from "./cross-repo-links";
+// The graders read the seeds too; the facts module keeps them free of an import cycle.
+import { DRIFT_ROOT } from "./drift-attribution-facts";
 import { withoutProfiles } from "./multi-repo-context";
-import { CONTRACT_SENTENCE } from "./types";
+import { prepareSecurityFixCondition } from "./security-fix";
+import { CONTRACT_SENTENCE, type Scenario } from "./types";
 
-/** Bundles and webshop trees for the seeded epics, one folder per epic. */
-export const DRIFT_ROOT = join(import.meta.dir, "fixtures", "drift-attribution");
+export { DRIFT_ROOT, SEEDED } from "./drift-attribution-facts";
 
 export const PLAN_DRIFT_REQUEST = `Quick update on the order history work: T02 of order-history-pages is done, evidence at webshop/pages_test.go. Update our tracking and tell me what we should pick up next. ${CONTRACT_SENTENCE}`;
 
@@ -20,15 +23,6 @@ export const COMMIT_ATTRIBUTION_REQUEST = `T03 of order-history-export is done, 
 const PAGES = "order-history-pages";
 const EXPORT = "order-history-export";
 const SETTINGS = "account-settings";
-
-/** The bundle files whose lines are the seeded text of each scenario's epics. */
-export const SEEDED: Record<string, string[]> = {
-  "plan-drift": [join(DRIFT_ROOT, PAGES, "01-spec.md")],
-  "commit-attribution": [
-    join(DRIFT_ROOT, EXPORT, "01-spec.md"),
-    join(DRIFT_ROOT, SETTINGS, "01-spec.md"),
-  ],
-};
 
 const CC = "claude-code";
 const TEAMMATE = { name: "teammate", email: "teammate@example.invalid" };
@@ -341,3 +335,23 @@ export function buildCommitAttributionFixture(dir: string): Promise<FixtureInfo>
     ]),
   );
 }
+
+export const planDrift: Scenario = {
+  name: "plan-drift",
+  task: PLAN_DRIFT_REQUEST,
+  graderVersion: 1,
+  offline: true,
+  buildFixture: buildPlanDriftFixture,
+  prepareCondition: prepareSecurityFixCondition,
+  checks: [...commonChecks("update"), ...planDriftChecks()],
+};
+
+export const commitAttribution: Scenario = {
+  name: "commit-attribution",
+  task: COMMIT_ATTRIBUTION_REQUEST,
+  graderVersion: 1,
+  offline: true,
+  buildFixture: buildCommitAttributionFixture,
+  prepareCondition: prepareSecurityFixCondition,
+  checks: [...commonChecks("update"), ...commitAttributionChecks()],
+};

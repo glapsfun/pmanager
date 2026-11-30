@@ -1,4 +1,5 @@
 import { crossRepoEndpoint, crossRepoOutput } from "./cross-repo-links";
+import { commitAttribution, planDrift } from "./drift-attribution";
 import { featureIdeaEpic } from "./feature-idea-epic";
 import { memoryRecall } from "./memory-recall";
 import { multiRepoContext } from "./multi-repo-context";
@@ -28,6 +29,8 @@ export const MEASUREMENT_SCENARIOS: Scenario[] = [
   securityFix,
   crossRepoEndpoint,
   crossRepoOutput,
+  planDrift,
+  commitAttribution,
 ];
 
 export function scenarioByName(name: string): Scenario | undefined {
