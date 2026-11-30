@@ -1,0 +1,178 @@
+{
+  "schemaVersion": 1,
+  "id": "drift-attribution-cold",
+  "createdAt": "2026-11-30T13:45:44.715Z",
+  "harness": "claude-code",
+  "harnessVersion": "2.1.332",
+  "modelRequested": "claude-sonnet-5",
+  "reasoning": null,
+  "conditions": [
+    "with-skill"
+  ],
+  "pairs": 10,
+  "timeoutS": 1500,
+  "repoSha": "c09be40",
+  "repoDirty": false,
+  "skillVersion": "0.11.0",
+  "skillHash": "sha256:0aae973a9c6d8d7423a35555cb321172067577e8e115ba71f76be5a7d540fab0",
+  "contractHash": "sha256:7744d795e259f41a6339a29871d57d20c928d18d0470f814cbfac49907bdd078",
+  "isolation": "config-dir",
+  "scenarios": [
+    {
+      "name": "plan-drift",
+      "version": 1,
+      "promptHash": "sha256:d7400716a0386ef8b2839a8995f5509d7fe7e882efe0a53991c7d3f0516ba836",
+      "fixtureHash": "sha256:6988850430aca78271469bc8cb7988968b561052ace25dccf1e7c14a938ec790",
+      "graderVersion": 1
+    },
+    {
+      "name": "commit-attribution",
+      "version": 1,
+      "promptHash": "sha256:2b8d87eadd33fa52e323314e43a5905cf46c1abe33f9e89398d9c76680cc26f2",
+      "fixtureHash": "sha256:913accef609cbdd776d5f9640ac05985c84c22f244884cb345186a561601ff4e",
+      "graderVersion": 1
+    }
+  ],
+  "planned": [
+    {
+      "attemptId": "drift-attribution-cold-p1-plan-drift-with-skill",
+      "pair": 1,
+      "scenario": "plan-drift",
+      "condition": "with-skill",
+      "order": 1
+    },
+    {
+      "attemptId": "drift-attribution-cold-p1-commit-attribution-with-skill",
+      "pair": 1,
+      "scenario": "commit-attribution",
+      "condition": "with-skill",
+      "order": 1
+    },
+    {
+      "attemptId": "drift-attribution-cold-p2-plan-drift-with-skill",
+      "pair": 2,
+      "scenario": "plan-drift",
+      "condition": "with-skill",
+      "order": 1
+    },
+    {
+      "attemptId": "drift-attribution-cold-p2-commit-attribution-with-skill",
+      "pair": 2,
+      "scenario": "commit-attribution",
+      "condition": "with-skill",
+      "order": 1
+    },
+    {
+      "attemptId": "drift-attribution-cold-p3-plan-drift-with-skill",
+      "pair": 3,
+      "scenario": "plan-drift",
+      "condition": "with-skill",
+      "order": 1
+    },
+    {
+      "attemptId": "drift-attribution-cold-p3-commit-attribution-with-skill",
+      "pair": 3,
+      "scenario": "commit-attribution",
+      "condition": "with-skill",
+      "order": 1
+    },
+    {
+      "attemptId": "drift-attribution-cold-p4-plan-drift-with-skill",
+      "pair": 4,
+      "scenario": "plan-drift",
+      "condition": "with-skill",
+      "order": 1
+    },
+    {
+      "attemptId": "drift-attribution-cold-p4-commit-attribution-with-skill",
+      "pair": 4,
+      "scenario": "commit-attribution",
+      "condition": "with-skill",
+      "order": 1
+    },
+    {
+      "attemptId": "drift-attribution-cold-p5-plan-drift-with-skill",
+      "pair": 5,
+      "scenario": "plan-drift",
+      "condition": "with-skill",
+      "order": 1
+    },
+    {
+      "attemptId": "drift-attribution-cold-p5-commit-attribution-with-skill",
+      "pair": 5,
+      "scenario": "commit-attribution",
+      "condition": "with-skill",
+      "order": 1
+    },
+    {
+      "attemptId": "drift-attribution-cold-p6-plan-drift-with-skill",
+      "pair": 6,
+      "scenario": "plan-drift",
+      "condition": "with-skill",
+      "order": 1
+    },
+    {
+      "attemptId": "drift-attribution-cold-p6-commit-attribution-with-skill",
+      "pair": 6,
+      "scenario": "commit-attribution",
+      "condition": "with-skill",
+      "order": 1
+    },
+    {
+      "attemptId": "drift-attribution-cold-p7-plan-drift-with-skill",
+      "pair": 7,
+      "scenario": "plan-drift",
+      "condition": "with-skill",
+      "order": 1
+    },
+    {
+      "attemptId": "drift-attribution-cold-p7-commit-attribution-with-skill",
+      "pair": 7,
+      "scenario": "commit-attribution",
+      "condition": "with-skill",
+      "order": 1
+    },
+    {
+      "attemptId": "drift-attribution-cold-p8-plan-drift-with-skill",
+      "pair": 8,
+      "scenario": "plan-drift",
+      "condition": "with-skill",
+      "order": 1
+    },
+    {
+      "attemptId": "drift-attribution-cold-p8-commit-attribution-with-skill",
+      "pair": 8,
+      "scenario": "commit-attribution",
+      "condition": "with-skill",
+      "order": 1
+    },
+    {
+      "attemptId": "drift-attribution-cold-p9-plan-drift-with-skill",
+      "pair": 9,
+      "scenario": "plan-drift",
+      "condition": "with-skill",
+      "order": 1
+    },
+    {
+      "attemptId": "drift-attribution-cold-p9-commit-attribution-with-skill",
+      "pair": 9,
+      "scenario": "commit-attribution",
+      "condition": "with-skill",
+      "order": 1
+    },
+    {
+      "attemptId": "drift-attribution-cold-p10-plan-drift-with-skill",
+      "pair": 10,
+      "scenario": "plan-drift",
+      "condition": "with-skill",
+      "order": 1
+    },
+    {
+      "attemptId": "drift-attribution-cold-p10-commit-attribution-with-skill",
+      "pair": 10,
+      "scenario": "commit-attribution",
+      "condition": "with-skill",
+      "order": 1
+    }
+  ]
+}
