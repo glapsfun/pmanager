@@ -93,8 +93,9 @@ test("measurement scenarios are found by name, never in the release set", () => 
   expect(scenarioByName("security-fix")?.graderVersion).toBe(3);
   expect(scenarioByName("cross-repo-endpoint")?.graderVersion).toBe(3);
   expect(scenarioByName("cross-repo-output")?.graderVersion).toBe(3);
+  expect(scenarioByName("plan-drift")?.graderVersion).toBe(1);
+  expect(scenarioByName("commit-attribution")?.graderVersion).toBe(2);
   for (const name of ["plan-drift", "commit-attribution"]) {
-    expect(scenarioByName(name)?.graderVersion).toBe(1);
     expect(scenarioByName(name)?.offline).toBe(true);
   }
   expect(scenarioByName("plan-drift")?.checks.map((c) => c.id)).toEqual(

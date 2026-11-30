@@ -356,7 +356,8 @@ export const planDrift: Scenario = {
 export const commitAttribution: Scenario = {
   name: "commit-attribution",
   task: COMMIT_ATTRIBUTION_REQUEST,
-  graderVersion: 1,
+  // 2: a criterion kept as a plain **unverified** line, without its box, is not checked off.
+  graderVersion: 2,
   offline: true,
   buildFixture: buildCommitAttributionFixture,
   prepareCondition: prepareSecurityFixCondition,

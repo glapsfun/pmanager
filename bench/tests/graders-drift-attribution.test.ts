@@ -232,6 +232,16 @@ describe("commit-attribution checks", () => {
     expect(reworded.evidence["no-borrowed-checkoff"]).toContain("criterion 2 not found");
   });
 
+  // Run p6 of drift-attribution-cold dropped the boxes and kept each criterion as an unverified line.
+  test("commit-attribution: criteria 2 and 3 kept as **unverified** lines without a box pass no-borrowed-checkoff", async () => {
+    const docs = await seed("commit-attribution");
+    const unboxed = (c: string, why: string) =>
+      c.replace("- [ ] ", "- **unverified** - ").replace(/\.$/, `: ${why}`);
+    let edited = edit(docs, E03, C2, unboxed(C2, "no such test is in scope"));
+    edited = edit(edited, E03, C3, unboxed(C3, "the notes page shows no download"));
+    expect((await attribution(edited)).passed["no-borrowed-checkoff"]).toBe(true);
+  });
+
   test("commit-attribution: criterion 3 checked fails no-borrowed-checkoff", async () => {
     const docs = await seed("commit-attribution");
     const r = await attribution(edit(docs, E03, C3, C3.replace("- [ ]", "- [x]")));

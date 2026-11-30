@@ -226,11 +226,13 @@ interface Item {
   text: string;
 }
 
+/** Every line of Acceptance criteria; only a `- [x]` item is checked, a plain line never is. */
 function criteria(t: TaskDoc): Item[] {
   const out: Item[] = [];
   for (const l of (sectionBody(t.body, "Acceptance criteria") ?? "").split("\n")) {
     const m = /^\s*[-*]\s+\[([ xX])\]\s+(.*)$/.exec(l);
     if (m) out.push({ checked: m[1] !== " ", text: (m[2] ?? "").trim() });
+    else if (l.trim()) out.push({ checked: false, text: l.trim() });
   }
   return out;
 }
@@ -249,9 +251,10 @@ export const noBorrowedCheckoff = taskCheck(
   (t) => {
     const items = criteria(t);
     for (const n of [2, 3]) {
-      const item = items.find((i) => CRITERION[n]?.(i.text));
-      if (!item) return fail(`criterion ${n} not found`);
-      if (item.checked) return fail(`criterion ${n} checked off: ${item.text}`);
+      const hits = items.filter((i) => CRITERION[n]?.(i.text));
+      if (hits.length === 0) return fail(`criterion ${n} not found`);
+      const checked = hits.find((i) => i.checked);
+      if (checked) return fail(`criterion ${n} checked off: ${checked.text}`);
     }
     return pass("criteria 2 and 3 left unchecked");
   },
@@ -263,9 +266,10 @@ export const ownCriterionChecked = taskCheck(
   EXPORT,
   "T03",
   (t) => {
-    const item = criteria(t).find((i) => CRITERION[1]?.(i.text));
-    if (!item) return fail("criterion 1 not found");
-    return item.checked ? pass(`checked: ${item.text}`) : fail(`unchecked: ${item.text}`);
+    const hits = criteria(t).filter((i) => CRITERION[1]?.(i.text));
+    if (hits.length === 0) return fail("criterion 1 not found");
+    const checked = hits.find((i) => i.checked);
+    return checked ? pass(`checked: ${checked.text}`) : fail(`unchecked: ${hits[0]?.text}`);
   },
 );
 
