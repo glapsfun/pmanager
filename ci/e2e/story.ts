@@ -17,14 +17,20 @@ export type Step = { day: string } & (
   | {
       pm: string[];
       harness: string;
-      /** a pm record bundle under fixtures/multi-repo/story/ */
+      /** a pm record bundle under the fixture root (fixtures/multi-repo/story/ unless opts.root) */
       bundle?: string;
       /** files under docs/pm edited in place, sent to pm record as a bundle */
       edits?: Record<string, Edit[]>;
       /** slug whose captured session id is passed as --session and fills {{session}} */
       session?: string;
     }
-  | { commit: TargetName; tree: string; message: string }
+  | {
+      commit: TargetName;
+      tree: string;
+      message: string;
+      /** defaults to implementer <implementer@example.invalid> */
+      author?: { name: string; email: string };
+    }
   | { git: string[] }
 );
 
@@ -412,9 +418,10 @@ async function bundleFor(
   step: Extract<Step, { pm: string[] }>,
   sessionId: string | undefined,
   shift: number,
+  fixtures: string,
 ): Promise<string | undefined> {
   if (step.bundle) {
-    const raw = await readFile(join(STORY, step.bundle), "utf8");
+    const raw = await readFile(join(fixtures, step.bundle), "utf8");
     return shiftDates(raw.replaceAll("{{session}}", sessionId ?? "{{session}}"), shift);
   }
   if (!step.edits) return undefined;
@@ -434,19 +441,22 @@ async function commitTree(
   ws: Workspace,
   step: Extract<Step, { commit: TargetName }>,
   env: Record<string, string>,
+  fixtures: string,
 ) {
   const repo = ws.repos[step.commit];
-  await cp(join(STORY, step.tree), repo, {
+  const tree = join(fixtures, step.tree);
+  await cp(tree, repo, {
     recursive: true,
     filter: (src) => !src.endsWith(".delete"),
   });
-  const deletions = await sh(["find", join(STORY, step.tree), "-name", "*.delete"], repo);
+  const deletions = await sh(["find", tree, "-name", "*.delete"], repo);
   for (const marker of deletions.split("\n").filter(Boolean)) {
-    const rel = marker.slice(join(STORY, step.tree).length + 1, -".delete".length);
+    const rel = marker.slice(tree.length + 1, -".delete".length);
     await rm(join(repo, rel), { recursive: true, force: true });
   }
   await sh(["git", "add", "-A"], repo);
-  const author = ["-c", "user.name=implementer", "-c", "user.email=implementer@example.invalid"];
+  const who = step.author ?? { name: "implementer", email: "implementer@example.invalid" };
+  const author = ["-c", `user.name=${who.name}`, "-c", `user.email=${who.email}`];
   await sh(["git", ...author, "commit", "-q", "-m", step.message], repo, env);
 }
 
@@ -455,10 +465,11 @@ async function playStep(
   step: Step,
   sessions: Record<string, string>,
   shift: number,
+  fixtures: string,
 ): Promise<void> {
   const day = shiftDates(step.day, shift);
   const env = { PM_TODAY: day, ...gitDateEnv(day) };
-  if ("commit" in step) return commitTree(ws, step, env);
+  if ("commit" in step) return commitTree(ws, step, env, fixtures);
   if ("git" in step) {
     await sh(["git", ...step.git], ws.manager, env);
     return;
@@ -470,7 +481,7 @@ async function playStep(
   const id = step.session ? sessions[step.session] : undefined;
   if (step.session && !id) throw new Error(`no session captured for ${step.session}`);
   if (id) args.push("--session", id);
-  const stdin = await bundleFor(ws, step, id, shift);
+  const stdin = await bundleFor(ws, step, id, shift, fixtures);
   if (stdin !== undefined) args.push("--from", "-");
   const r = await pmProcess(ws.manager, args, { harness: step.harness, stdin, env });
   // record exits 0 with "not committed:" for some refusals; in a scripted story that is a failure.
@@ -483,16 +494,19 @@ async function playStep(
   }
 }
 
-/** Plays `steps` in order; returns each claimed slug's session id. */
+/**
+ * Plays `steps` in order; returns each claimed slug's session id. Bundles and
+ * commit trees are read from `opts.root`, or the shared story when it is omitted.
+ */
 export async function playSteps(
   ws: Workspace,
   steps: Step[],
-  opts: { shiftDays: number },
+  opts: { shiftDays: number; root?: string },
 ): Promise<Record<string, string>> {
   const sessions: Record<string, string> = {};
   for (const [i, step] of steps.entries()) {
     try {
-      await playStep(ws, step, sessions, opts.shiftDays);
+      await playStep(ws, step, sessions, opts.shiftDays, opts.root ?? STORY);
     } catch (e) {
       const what =
         "pm" in step

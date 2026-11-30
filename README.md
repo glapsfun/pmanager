@@ -302,6 +302,8 @@ and [bench/BENCH.md](bench/BENCH.md).
 | cross-repo-links-cold | claude-code 2.1.327 | claude-sonnet-5 | cross-repo-endpoint | with-skill | 10 | 70% | — | 87187 | 44411 | $1.13 | 452s | $24.09 |
 | cross-repo-links-cold | claude-code 2.1.327 | claude-sonnet-5 | cross-repo-output | with-skill | 10 | 80% | — | 86597 | 40642 | $1.04 | 393s | $24.09 |
 | dangling-task-paired-v4 | claude-code 2.1.318 | claude-sonnet-5 | multi-repo-context | with-skill / baseline-skill | 10 (0) | 40% / 60% | +0.00 | 83921 / 81979 | 51002 / 45879 | $1.05 / $1.00 | 419s / 419s | $21.06 |
+| drift-attribution-cold | claude-code 2.1.332 | claude-sonnet-5 | plan-drift | with-skill | 10 | 0% | — | 54432 | 23657 | $0.62 | 129s | $11.56 |
+| drift-attribution-cold | claude-code 2.1.332 | claude-sonnet-5 | commit-attribution | with-skill | 10 | 30% | — | 49514 | 23263 | $0.49 | 112s | $11.56 |
 | fewer-steps | claude-code 2.1.311 | claude-sonnet-5 | perf-bug-new-epic | with-skill / baseline-skill | 10 (0) | 90% / 90% | +0.00 | 70414 / 75771 | 34939 / 35819 | $0.66 / $1.01 | 255s / 265s | $31.97 |
 | fewer-steps | claude-code 2.1.311 | claude-sonnet-5 | feature-idea-epic | with-skill / baseline-skill | 10 (0) | 60% / 90% | +0.00 | 69412 / 73431 | 27458 / 31306 | $0.60 / $0.90 | 247s / 268s | $31.97 |
 | m0-null (preliminary) | claude-code 2.1.283 | claude-sonnet-5 | perf-bug-new-epic | with-skill / baseline-skill | 3 (0) | 100% / 100% | +0.00 | 74839 / 69546 | 39335 / 31231 | $0.92 / $0.87 | 291s / 253s | $10.67 |

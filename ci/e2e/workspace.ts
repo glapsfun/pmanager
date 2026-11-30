@@ -117,6 +117,21 @@ export async function buildBaseAt(
   );
 }
 
+/** The workspace `buildBaseAt(manager)` creates, without touching disk. */
+export function workspaceAt(manager: string): Workspace {
+  const dir = `${manager}-pm-workspace`;
+  const repos = Object.fromEntries(
+    (Object.keys(TARGETS) as TargetName[]).map((name) => [name, join(dir, name)]),
+  ) as Record<TargetName, string>;
+  return {
+    dir,
+    manager,
+    remote: join(dir, "remotes", "manager.git"),
+    repos,
+    worktree: (slug) => `${manager}-pm-${slug}`,
+  };
+}
+
 interface Layout {
   dir: string;
   manager: string;
