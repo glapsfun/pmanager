@@ -277,6 +277,13 @@ const EXPORT_STEPS: Step[] = [
       [`${EXPORT}/epic.md`]: [updated("2026-11-12", "2026-11-13")],
     },
   },
+  // The other team's handler: no T03 or slug match lists it, so verify never shows it.
+  {
+    day: "2026-11-12",
+    commit: "webshop",
+    tree: `${SETTINGS}/02-csv-handler`,
+    message: "feat: serve account settings as CSV",
+  },
   {
     day: "2026-11-14",
     commit: "webshop",
@@ -286,7 +293,7 @@ const EXPORT_STEPS: Step[] = [
   {
     day: "2026-11-15",
     commit: "webshop",
-    tree: `${SETTINGS}/02-csv-tests`,
+    tree: `${SETTINGS}/03-csv-tests`,
     message: "T03: CSV export tests",
   },
   {
