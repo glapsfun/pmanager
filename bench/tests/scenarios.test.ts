@@ -122,6 +122,15 @@ test("the contract sentence pins --no-worktree so graders read the fixture tree"
   expect(CONTRACT_SENTENCE).toContain("--no-worktree");
 });
 
+test("a plainPrompt scenario gets no skill prefix", () => {
+  const s = scenarioByName("perf-bug-new-epic");
+  if (!s) throw new Error("scenario missing");
+  const plain = { ...s, plainPrompt: true };
+  expect(composePrompt(plain, "with-skill")).toBe(plain.task);
+  expect(composePrompt(plain, "baseline-skill")).toBe(plain.task);
+  expect(composePrompt(plain, "without-skill")).toBe(plain.task);
+});
+
 test("baseline-skill is a skill condition: same activation sentence as with-skill", () => {
   const s = scenarioByName("perf-bug-new-epic");
   if (!s) throw new Error("scenario missing");

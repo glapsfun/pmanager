@@ -70,6 +70,13 @@ function claudeCall(name: string, input: Json | undefined): ToolCall {
   };
 }
 
+/** The skill a tool call loads: the Skill tool's argument, or the folder of a SKILL.md it reads. */
+function skillOf(name: string, input: Json | undefined): string | undefined {
+  if (name === "Skill") return str(input?.skill);
+  if (name !== "Read") return undefined;
+  return /\/skills\/([^/]+)\/SKILL\.md$/.exec(str(input?.file_path) ?? "")?.[1];
+}
+
 /** Characters of a tool result: a plain string, or the text blocks of a content array. */
 export function textBytes(content: unknown): number {
   if (typeof content === "string") return content.length;
@@ -96,6 +103,7 @@ export function parseClaudeStream(jsonl: string): Telemetry {
   const t: Telemetry = { ...EMPTY_TELEMETRY, toolCalls, commands };
   const events: TraceEvent[] = [];
   const calls = new Set<string>();
+  const skills = new Set<string>();
   for (const ev of parseLines(jsonl)) {
     // subagent traffic names its parent tool call and never enters the main window
     const main = typeof ev.parent_tool_use_id !== "string";
@@ -117,6 +125,8 @@ export function parseClaudeStream(jsonl: string): Telemetry {
         const input = block.input as Json | undefined;
         if (name === "Bash" && typeof input?.command === "string") commands.push(input.command);
         if (main) events.push({ kind: "tool", ...claudeCall(name, input) });
+        const skill = main ? skillOf(name, input) : undefined;
+        if (skill) skills.add(skill);
       }
     } else if (ev.type === "user" && main) {
       for (const block of blocks(ev.message as Json | undefined)) {
@@ -140,6 +150,7 @@ export function parseClaudeStream(jsonl: string): Telemetry {
     }
   }
   t.trace = traceMetrics(events);
+  if (skills.size > 0) t.skills = [...skills];
   return t;
 }
 

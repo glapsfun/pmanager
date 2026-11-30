@@ -20,6 +20,8 @@ export interface Telemetry {
   finalMessage: string | null;
   model: string | null;
   trace?: TraceMetrics;
+  /** skills the main thread loaded, first seen first; set only when a run loads one */
+  skills?: string[];
 }
 
 export const EMPTY_TELEMETRY: Telemetry = {
