@@ -45,6 +45,28 @@ describe("claude-code adapter", () => {
     expect(t.finalMessage).toBeNull();
   });
 
+  test("skills lists Skill calls and SKILL.md reads once each", () => {
+    const tool = (name: string, input: Record<string, string>, parent?: string) =>
+      JSON.stringify({
+        type: "assistant",
+        ...(parent ? { parent_tool_use_id: parent } : {}),
+        message: { content: [{ type: "tool_use", name, input }] },
+      });
+    const raw = [
+      tool("Skill", { skill: "quick" }),
+      tool("Read", { file_path: "/f/.claude/skills/pmanager/SKILL.md" }),
+      tool("Skill", { skill: "quick" }),
+      tool("Skill", { skill: "x" }, "toolu_parent"),
+    ].join("\n");
+    expect(parseClaudeStream(raw).skills).toEqual(["quick", "pmanager"]);
+  });
+
+  test("a run that loads no skill leaves skills unset", () => {
+    expect(
+      parseClaudeStream('{"type":"assistant","message":{"content":[]}}\n').skills,
+    ).toBeUndefined();
+  });
+
   test("adapter metadata", () => {
     expect(claudeCode.name).toBe("claude-code");
     expect(claudeCode.envPassthrough).toContain("ANTHROPIC_API_KEY");

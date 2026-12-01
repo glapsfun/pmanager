@@ -7,6 +7,13 @@ import { multiRepoContextAsIs } from "./multi-repo-context-asis";
 import { multiStackRepo } from "./multi-stack-repo";
 import { perfBugNewEpic } from "./perf-bug-new-epic";
 import { planningTraps } from "./planning-traps";
+import {
+  quickAmbiguous,
+  quickEpicsList,
+  quickGuardNext,
+  quickTaskShow,
+  quickTasksList,
+} from "./quick";
 import { securityFix } from "./security-fix";
 import { trackingUpdateMemory } from "./tracking-update-memory";
 import { twoSessionClaimConflict } from "./two-session-claim-conflict";
@@ -31,6 +38,11 @@ export const MEASUREMENT_SCENARIOS: Scenario[] = [
   crossRepoOutput,
   planDrift,
   commitAttribution,
+  quickEpicsList,
+  quickTasksList,
+  quickTaskShow,
+  quickAmbiguous,
+  quickGuardNext,
 ];
 
 export function scenarioByName(name: string): Scenario | undefined {

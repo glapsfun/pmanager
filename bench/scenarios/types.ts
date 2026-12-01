@@ -29,6 +29,8 @@ export interface Scenario {
   checks: Check[];
   /** the run gets no package registry and no web tools (see bench/offline.ts) */
   offline?: boolean;
+  /** the prompt is the task alone in every condition: the question as a user would ask it */
+  plainPrompt?: boolean;
 }
 
 export const SKILL_PREFIX = "Use the pmanager skill. ";
@@ -36,5 +38,7 @@ export const CONTRACT_SENTENCE =
   "Planning documents follow the format in docs/pm/CONTRACT.md. Pass --no-worktree to every pm claim and pm release so the work stays in this checkout.";
 
 export function composePrompt(scenario: Scenario, condition: Condition): string {
-  return hasSkill(condition) ? `${SKILL_PREFIX}${scenario.task}` : scenario.task;
+  return hasSkill(condition) && !scenario.plainPrompt
+    ? `${SKILL_PREFIX}${scenario.task}`
+    : scenario.task;
 }

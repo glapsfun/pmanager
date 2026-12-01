@@ -13,12 +13,17 @@ export interface TaskDoc extends ParsedDoc {
   id: string;
 }
 
+/** Where an epic's documents were read from: its worktree, an unmerged pm/<slug> branch, origin's, or the checkout. */
+export type EpicSource = "worktree" | "branch" | "origin" | "checkout";
+
 export interface EpicRecord {
   slug: string;
   dir: string;
   epic: ParsedDoc | null;
   plan: ParsedDoc | null;
   tasks: TaskDoc[];
+  /** set by the copy loader; absent when read straight from one checkout */
+  source?: EpicSource;
 }
 
 export interface LogEntry {
@@ -57,7 +62,7 @@ async function readDoc(p: string): Promise<ParsedDoc | null> {
   return raw === null ? null : parseDoc(p, raw);
 }
 
-async function loadEpic(pmDir: string, slug: string): Promise<EpicRecord> {
+export async function loadEpic(pmDir: string, slug: string): Promise<EpicRecord> {
   const dir = join(pmDir, slug);
   const epic = await readDoc(join(dir, "epic.md"));
   const plan = await readDoc(join(dir, "plan.md"));

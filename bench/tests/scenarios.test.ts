@@ -85,6 +85,11 @@ test("measurement scenarios are found by name, never in the release set", () => 
     "cross-repo-output",
     "plan-drift",
     "commit-attribution",
+    "quick-epics-list",
+    "quick-tasks-list",
+    "quick-task-show",
+    "quick-ambiguous",
+    "quick-guard-next",
   ]);
   expect(scenarioByName("memory-recall")).toBe(memoryRecall);
   expect(memoryRecall.graderVersion).toBe(2);
@@ -112,14 +117,28 @@ test("measurement scenarios are found by name, never in the release set", () => 
   );
   for (const s of MEASUREMENT_SCENARIOS) {
     expect(SCENARIOS.map((r) => r.name)).not.toContain(s.name);
-    expect(s.task.endsWith(CONTRACT_SENTENCE)).toBe(true);
     expect(s.task.includes("pmanager")).toBe(false);
+    // a plain question is asked as a user would: no activation sentence, no contract sentence
+    if (s.plainPrompt) {
+      expect(composePrompt(s, "with-skill")).toBe(s.task);
+      continue;
+    }
+    expect(s.task.endsWith(CONTRACT_SENTENCE)).toBe(true);
     expect(composePrompt(s, "with-skill")).toBe(`${SKILL_PREFIX}${s.task}`);
   }
 });
 
 test("the contract sentence pins --no-worktree so graders read the fixture tree", () => {
   expect(CONTRACT_SENTENCE).toContain("--no-worktree");
+});
+
+test("a plainPrompt scenario gets no skill prefix", () => {
+  const s = scenarioByName("perf-bug-new-epic");
+  if (!s) throw new Error("scenario missing");
+  const plain = { ...s, plainPrompt: true };
+  expect(composePrompt(plain, "with-skill")).toBe(plain.task);
+  expect(composePrompt(plain, "baseline-skill")).toBe(plain.task);
+  expect(composePrompt(plain, "without-skill")).toBe(plain.task);
 });
 
 test("baseline-skill is a skill condition: same activation sentence as with-skill", () => {

@@ -133,6 +133,22 @@ test("commands.md has a record row", () => {
   expect(read("references/commands.md")).toMatch(/^\| `record <slug>/m);
 });
 
+test("commands.md says which copy pm status reads each epic from", () => {
+  const row = read("references/commands.md")
+    .split("\n")
+    .find((l) => l.startsWith("| `status [--json]`"));
+  expect(row).toContain("its worktree, else its `pm/<slug>` branch");
+  expect(row).toContain("not merged");
+  expect(row).toContain("origin's when the local one is behind it");
+  expect(row).toContain("`from: <ref>`");
+});
+
+test("tracking.md claims an epic status reads from a branch before editing it", () => {
+  const text = flat(read("references/tracking.md"));
+  expect(text).toContain("a `from:` line");
+  expect(text).toContain("run `pm claim <slug>` first");
+});
+
 test("memory.md Write-back names pm record", () => {
   const s = between(read("references/memory.md"), "## Write-back", "## Edge cases");
   expect(s).toContain("`pm record`");
