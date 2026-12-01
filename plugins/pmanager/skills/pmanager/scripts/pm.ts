@@ -5,7 +5,7 @@ import { type BundleFile, parseBundle } from "./bundle";
 import { check, epicCarriers } from "./check";
 import { claim, claimBranch, release, remoteEpicOf } from "./claim";
 import { EPIC_TYPES, parseDoc, sessionOf } from "./contract";
-import { repoWithEpicCopies } from "./copies";
+import { listEpicCopies, readEpicCopy, repoWithEpicCopies } from "./copies";
 import { draftClaim } from "./draft";
 import { countBySeverity, formatFindings } from "./findings";
 import {
@@ -294,15 +294,19 @@ async function targetRoot(root: string, args: Args): Promise<string> {
   return epicRoot(root, args.epic);
 }
 
-/** The repo as the epic's own branch sees it; the caller's copy can be stale or absent. */
+/** The repo with the epic read from the copy pm status reads it from; the caller's can be stale or absent. */
 async function repoForEpic(root: string, repo: PmRepo, slug: string): Promise<PmRepo> {
-  const target = await epicRoot(root, slug);
-  if (target === root) return repo;
-  try {
-    return await loadPmRepo(target);
-  } catch {
-    return repo;
+  const copy = (await listEpicCopies(root)).find((c) => c.slug === slug);
+  if (!copy || copy.dir === root) return repo;
+  if (copy.source === "worktree" && copy.dir) {
+    try {
+      return await loadPmRepo(copy.dir);
+    } catch {
+      return repo;
+    }
   }
+  const epic = await readEpicCopy(root, copy);
+  return { ...repo, epics: [...repo.epics.filter((e) => e.slug !== slug), epic] };
 }
 
 async function renderAndCommit(root: string, slug: string, verb: string): Promise<RenderPush> {
@@ -771,7 +775,13 @@ export async function main(
       }
       const source = await repoWithEpicCopies(root, repo);
       const projects = await projectRows(root);
-      const report = buildStatus(source, claims, remote, { ...opts, worktrees, projects });
+      const checkout = new Set(repo.epics.map((e) => e.slug));
+      const report = buildStatus(source, claims, remote, {
+        ...opts,
+        worktrees,
+        projects,
+        checkout,
+      });
       out(args.json ? json(report) : formatStatus(report));
       return 0;
     }

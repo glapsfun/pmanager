@@ -140,6 +140,13 @@ test("commands.md says which copy pm status reads each epic from", () => {
   expect(row).toContain("its worktree, else its `pm/<slug>` branch");
   expect(row).toContain("not merged");
   expect(row).toContain("origin's when the local one is behind it");
+  expect(row).toContain("`from: <ref>`");
+});
+
+test("tracking.md claims an epic status reads from a branch before editing it", () => {
+  const text = flat(read("references/tracking.md"));
+  expect(text).toContain("a `from:` line");
+  expect(text).toContain("run `pm claim <slug>` first");
 });
 
 test("memory.md Write-back names pm record", () => {

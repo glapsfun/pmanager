@@ -66,34 +66,103 @@ async function isAncestor(root: string, a: string, b: string): Promise<boolean> 
   return (await git(["merge-base", "--is-ancestor", a, b], root)).code === 0;
 }
 
-/** The local branch, unless origin's is strictly ahead of it; null when neither exists. */
-async function branchRef(
-  root: string,
-  slug: string,
-  refs: Map<string, string>,
-): Promise<{ full: string; ref: string; source: EpicSource } | null> {
-  const local = refs.get(`${LOCAL_REFS}${slug}`);
-  const origin = refs.get(`${ORIGIN_REFS}${slug}`);
-  const asLocal = {
-    full: `${LOCAL_REFS}${slug}`,
-    ref: `${CLAIM_PREFIX}${slug}`,
-    source: "branch" as const,
-  };
-  const asOrigin = {
-    full: `${ORIGIN_REFS}${slug}`,
-    ref: `origin/${CLAIM_PREFIX}${slug}`,
-    source: "origin" as const,
-  };
-  if (local && origin && local !== origin) {
-    return (await isAncestor(root, asLocal.ref, asOrigin.ref)) ? asOrigin : asLocal;
+/** Object ids of `<rev>:<path>` specs, null where absent; one git call for all of them. */
+async function objectIds(root: string, specs: string[]): Promise<(string | null)[]> {
+  if (specs.length === 0) return [];
+  const proc = Bun.spawn(["git", "cat-file", "--batch-check=%(objectname)"], {
+    cwd: root,
+    stdin: new Blob([`${specs.join("\n")}\n`]),
+    stdout: "pipe",
+    stderr: "pipe",
+    env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+  });
+  const [out] = await Promise.all([new Response(proc.stdout).text(), proc.exited]);
+  const lines = out.split("\n");
+  return specs.map((_, i) => (/^[0-9a-f]+$/.test(lines[i] ?? "") ? (lines[i] ?? null) : null));
+}
+
+/** Whether some commit of HEAD held exactly this tree of the epic: a squash or rebase merge. */
+async function treeInHistory(root: string, slug: string, tree: string): Promise<boolean> {
+  const path = `${PM_DIR}/${slug}`;
+  const log = await git(["log", "--format=%H", "HEAD", "--", path], root);
+  if (log.code !== 0) return false;
+  const commits = log.stdout.split("\n").filter(Boolean);
+  return (
+    await objectIds(
+      root,
+      commits.map((c) => `${c}:${path}`),
+    )
+  ).includes(tree);
+}
+
+interface BranchRef {
+  full: string;
+  ref: string;
+  source: EpicSource;
+}
+
+function branchRefs(slug: string, refs: Map<string, string>): BranchRef[] {
+  const out: BranchRef[] = [];
+  if (refs.has(`${LOCAL_REFS}${slug}`)) {
+    out.push({ full: `${LOCAL_REFS}${slug}`, ref: `${CLAIM_PREFIX}${slug}`, source: "branch" });
   }
-  if (local) return asLocal;
-  return origin ? asOrigin : null;
+  if (refs.has(`${ORIGIN_REFS}${slug}`)) {
+    out.push({
+      full: `${ORIGIN_REFS}${slug}`,
+      ref: `origin/${CLAIM_PREFIX}${slug}`,
+      source: "origin",
+    });
+  }
+  return out;
+}
+
+/** Of the live branch refs, the local one unless origin's is strictly ahead of it. */
+async function pick(
+  root: string,
+  live: BranchRef[],
+  refs: Map<string, string>,
+): Promise<BranchRef | null> {
+  const [first, second] = live;
+  if (!first || !second || refs.get(first.full) === refs.get(second.full)) return first ?? null;
+  return (await isAncestor(root, first.full, second.full)) ? second : first;
+}
+
+/** Branch refs HEAD has not taken in, by merge (ancestry), squash or rebase (same epic tree). */
+async function unmergedRefs(
+  root: string,
+  slugs: string[],
+  refs: Map<string, string>,
+  merged: Set<string>,
+): Promise<Map<string, BranchRef[]>> {
+  const pending = slugs.map((slug) => ({
+    slug,
+    cands: branchRefs(slug, refs).filter((c) => !merged.has(c.full)),
+  }));
+  const specs = pending.flatMap(({ slug, cands }) =>
+    cands.length === 0
+      ? []
+      : [`HEAD:${PM_DIR}/${slug}`, ...cands.map((c) => `${c.full}:${PM_DIR}/${slug}`)],
+  );
+  const ids = await objectIds(root, specs);
+  const out = new Map<string, BranchRef[]>();
+  let at = 0;
+  for (const { slug, cands } of pending) {
+    if (cands.length === 0) continue;
+    const head = ids[at++];
+    const live: BranchRef[] = [];
+    for (const c of cands) {
+      const tree = ids[at++];
+      if (tree && (tree === head || (await treeInHistory(root, slug, tree)))) continue;
+      live.push(c);
+    }
+    out.set(slug, live);
+  }
+  return out;
 }
 
 /**
  * Every epic this machine can see, each with the copy that holds its latest state:
- * its worktree, else its pm/<slug> branch when HEAD has not merged it, else the
+ * its worktree, else its pm/<slug> branch when HEAD has not taken it in, else the
  * checkout. Local git only: nothing is fetched.
  */
 export async function listEpicCopies(root: string): Promise<EpicCopy[]> {
@@ -112,18 +181,22 @@ export async function listEpicCopies(root: string): Promise<EpicCopy[]> {
   for (const ref of refs.keys()) {
     slugs.add(ref.slice((ref.startsWith(LOCAL_REFS) ? LOCAL_REFS : ORIGIN_REFS).length));
   }
-  const onDisk = new Set(dirs);
+  const onDisk = dirs.filter((d) => !inWorktree.has(d));
+  const live = await unmergedRefs(root, onDisk, refs, merged);
   const copies: EpicCopy[] = [];
   for (const slug of [...slugs].sort()) {
     const dir = inWorktree.get(slug);
-    if (dir) {
-      copies.push({ slug, source: "worktree", dir });
-      continue;
-    }
-    const branch = await branchRef(root, slug, refs);
-    if (branch && (!merged.has(branch.full) || !onDisk.has(slug))) {
-      copies.push({ slug, source: branch.source, ref: branch.ref });
-    } else copies.push({ slug, source: "checkout", dir: root });
+    // with no checkout copy, a branch is all there is, merged or not
+    const branch = dir
+      ? null
+      : await pick(
+          root,
+          live.get(slug) ?? (onDisk.includes(slug) ? [] : branchRefs(slug, refs)),
+          refs,
+        );
+    if (dir) copies.push({ slug, source: "worktree", dir });
+    else if (branch) copies.push({ slug, source: branch.source, ref: branch.ref });
+    else copies.push({ slug, source: "checkout", dir: root });
   }
   return copies;
 }

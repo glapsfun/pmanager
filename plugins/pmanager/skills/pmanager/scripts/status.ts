@@ -1,6 +1,6 @@
 import { relative } from "node:path";
 import { isStale, milestoneOrder } from "./check";
-import type { RemoteEpic } from "./claim";
+import { claimBranch, type RemoteEpic } from "./claim";
 import { getList, getString, type Session, sessionOf } from "./contract";
 import { type Availability, formatAvailability } from "./projects";
 import { LOG_END, LOG_START, repoShortName, taskCounts } from "./render";
@@ -37,6 +37,8 @@ export interface EpicStatusRow {
   next: NextTask | null;
   /** absolute path of this epic's worktree in this repo, when one exists */
   worktree: string | null;
+  /** the pm/<slug> branch the epic was read from, when that is newer than this checkout's copy */
+  from: string | null;
 }
 
 export interface MemoContext {
@@ -101,6 +103,8 @@ export function buildStatus(
     today: string;
     worktrees?: Map<string, string>;
     projects?: ProjectStatusRow[];
+    /** slugs this checkout's own docs/pm holds */
+    checkout?: Set<string>;
   },
 ): StatusReport {
   const rows: EpicStatusRow[] = [];
@@ -125,8 +129,10 @@ export function buildStatus(
       updated,
       session,
       remoteClaim,
-      // read from a pm/<slug> ref: nothing of it is checked out on this machine
-      remoteOnly: remoteClaim && (e.source === "branch" || e.source === "origin"),
+      remoteOnly:
+        remoteClaim &&
+        (e.source === "branch" || e.source === "origin") &&
+        !opts.checkout?.has(e.slug),
       stale: session !== null && isStale(updated, opts.today, opts.staleDays),
       done,
       total,
@@ -141,6 +147,12 @@ export function buildStatus(
           }
         : null,
       worktree: opts.worktrees?.get(e.slug) ?? null,
+      from:
+        e.source === "branch"
+          ? claimBranch(e.slug)
+          : e.source === "origin"
+            ? `origin/${claimBranch(e.slug)} (as last fetched)`
+            : null,
     });
   }
   const local = new Set(repo.epics.filter((e) => e.epic).map((e) => e.slug));
@@ -165,6 +177,7 @@ export function buildStatus(
       blocked: [],
       next: null,
       worktree: opts.worktrees?.get(slug) ?? null,
+      from: null,
     });
   }
   rows.sort((a, b) => a.slug.localeCompare(b.slug));
@@ -192,6 +205,7 @@ export function formatStatus(report: StatusReport): string {
       r.primaryMetric ? `metric: ${r.primaryMetric}` : "",
     ].filter(Boolean);
     if (scope.length > 0) lines.push(`  ${scope.join("  ")}`);
+    if (r.from) lines.push(`  from: ${r.from}`);
     if (r.worktree) lines.push(`  worktree: ${r.worktree}`);
     if (r.blocked.length > 0) lines.push(`  blocked: ${r.blocked.join(", ")}`);
     lines.push(

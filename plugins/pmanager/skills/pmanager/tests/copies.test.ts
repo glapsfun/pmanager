@@ -110,7 +110,8 @@ describe("listEpicCopies and pm status read each epic from its latest copy", () 
     expect(await copyOf(a, SLUG)).toMatchObject({ source: "branch", ref: `pm/${SLUG}` });
     const row = await statusRow(a, SLUG);
     expect(row?.done).toBe(1);
-    expect(row?.remoteOnly).toBe(true);
+    // main has the epic, so the claim is [remote], not [remote-only]
+    expect(row?.remoteOnly).toBe(false);
   });
 
   test("local pm/<slug> behind origin reads origin; diverged reads local", async () => {
@@ -184,6 +185,82 @@ describe("listEpicCopies and pm status read each epic from its latest copy", () 
     const row = await statusRow(a, "ghost");
     expect(row?.status).toBe("unknown");
     expect(row?.remoteOnly).toBe(true);
+  });
+
+  test("a squash-merged branch left behind does not hide later changes on main", async () => {
+    const { a } = await remoteWithClones(await unclaimedSeed());
+    await commitOn(a, `pm/${SLUG}`, (d) => setTaskStatus(d, SLUG, T01, "done"), {
+      create: true,
+      push: true,
+    });
+    await gitOk(["merge", "-q", "--squash", `pm/${SLUG}`], a);
+    await gitOk(["commit", "-q", "-m", "squash"], a);
+    await gitOk(["push", "-q", "origin", "main"], a);
+    await gitOk(["push", "-q", "origin", "--delete", `pm/${SLUG}`], a);
+    await gitOk(["fetch", "-q", "--prune", "origin"], a);
+    await setTaskStatus(a, SLUG, T02, "done");
+    await gitOk(["commit", "-q", "-am", "later edit on main"], a);
+    expect(await copyOf(a, SLUG)).toEqual({ slug: SLUG, source: "checkout", dir: a });
+    expect((await statusRow(a, SLUG))?.done).toBe(2);
+  });
+
+  test("a lingering squash-merged local branch does not hide a live claim on origin", async () => {
+    const { a, b } = await remoteWithClones(await unclaimedSeed());
+    await commitOn(a, `pm/${SLUG}`, (d) => setTaskStatus(d, SLUG, T01, "done"), {
+      create: true,
+      push: true,
+    });
+    await gitOk(["merge", "-q", "--squash", `pm/${SLUG}`], a);
+    await gitOk(["commit", "-q", "-m", "squash"], a);
+    await gitOk(["push", "-q", "origin", "main"], a);
+    await gitOk(["push", "-q", "origin", "--delete", `pm/${SLUG}`], a);
+    await gitOk(["pull", "-q", "origin", "main"], b);
+    await commitOn(b, `pm/${SLUG}`, (d) => setTaskStatus(d, SLUG, T02, "done"), {
+      create: true,
+      push: true,
+    });
+    await gitOk(["fetch", "-q", "origin"], a);
+    expect(await copyOf(a, SLUG)).toMatchObject({ source: "origin", ref: `origin/pm/${SLUG}` });
+    expect((await statusRow(a, SLUG))?.done).toBe(2);
+  });
+
+  test("a claim on an epic main already has keeps [remote], not [remote-only]", async () => {
+    const { a, b } = await remoteWithClones(await unclaimedSeed());
+    expect((await run(["claim", SLUG], a)).code).toBe(0);
+    const row = await statusRow(b, SLUG);
+    expect(row?.remoteOnly).toBe(false);
+    expect((await run(["status"], b)).stdout).toMatch(/\[remote\](?!-only)/);
+  });
+
+  test("status names the branch it read an epic from", async () => {
+    const { a, b } = await remoteWithClones(await unclaimedSeed());
+    const files = await epicAs("brand-new");
+    await commitOn(a, "pm/brand-new", (d) => writeTree(d, files), { create: true, push: true });
+    const local = await run(["status", "--json"], a);
+    const row = (JSON.parse(local.stdout) as { rows: (Row & { from: string | null })[] }).rows.find(
+      (r) => r.slug === "brand-new",
+    );
+    expect(row?.from).toBe("pm/brand-new");
+    expect((await run(["status"], a)).stdout).toContain("\n  from: pm/brand-new\n");
+    expect((await run(["status"], b)).stdout).toContain(
+      "\n  from: origin/pm/brand-new (as last fetched)\n",
+    );
+    const app = (JSON.parse(local.stdout) as { rows: (Row & { from: string | null })[] }).rows.find(
+      (r) => r.slug === SLUG,
+    );
+    expect(app?.from).toBeNull();
+  });
+
+  test("handoff and verify read a branch-only epic from its branch", async () => {
+    const { a } = await remoteWithClones(await unclaimedSeed());
+    const files = await epicAs("brand-new");
+    await commitOn(a, "pm/brand-new", (d) => writeTree(d, files), { create: true, push: true });
+    const handoff = await run(["handoff", "brand-new", "T01"], a);
+    expect(handoff.code).toBe(0);
+    expect(handoff.stdout).toContain(
+      "pm/brand-new:docs/pm/brand-new/tasks/T01-benchmark-orders.md",
+    );
+    expect((await run(["verify", "brand-new", "T01"], a)).code).toBe(0);
   });
 
   test("listEpicCopies and readEpicCopy run no fetch", async () => {

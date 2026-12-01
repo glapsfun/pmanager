@@ -1,5 +1,5 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { basename, dirname, join, relative, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { getList, getString, sectionBody } from "./contract";
 import { git } from "./git";
 import { type Command, type Profile, type Role, resolvePart } from "./profile";
@@ -123,7 +123,8 @@ export function buildHandoff(
             ? `- ${u} → ${local}`
             : `- ${u} → not checked out on this machine; map it in docs/pm/.local/repos.json`;
         });
-  const taskRel = relative(repo.root, task.path);
+  // a task read from a branch is named by its ref, `pm/<slug>:docs/pm/...`
+  const taskRel = isAbsolute(task.path) ? relative(repo.root, task.path) : task.path;
   const parts = getList(tfm, "parts");
   const partSection =
     parts.length === 0

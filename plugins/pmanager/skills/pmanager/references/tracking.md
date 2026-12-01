@@ -18,7 +18,9 @@ line) or unclaimed: proceed. A row with no id (a claim made before session
 ids) belongs to its harness: the same harness proceeds without `--session`.
 Another session: tell the user who holds it and since when; adopt its id
 with `--session <id>` only when the user confirms it is their own earlier
-conversation.
+conversation. An unclaimed row with a `from:` line was read from that
+branch, and the checkout's copy is older: run `pm claim <slug>` first, which
+builds the epic's worktree from that branch, then read and edit it there.
 
 ## Apply the update
 
