@@ -125,7 +125,8 @@ export function buildStatus(
       updated,
       session,
       remoteClaim,
-      remoteOnly: false,
+      // read from a pm/<slug> ref: nothing of it is checked out on this machine
+      remoteOnly: remoteClaim && (e.source === "branch" || e.source === "origin"),
       stale: session !== null && isStale(updated, opts.today, opts.staleDays),
       done,
       total,
@@ -142,7 +143,7 @@ export function buildStatus(
       worktree: opts.worktrees?.get(e.slug) ?? null,
     });
   }
-  const local = new Set(repo.epics.map((e) => e.slug));
+  const local = new Set(repo.epics.filter((e) => e.epic).map((e) => e.slug));
   for (const [slug, remote] of remoteClaims ?? []) {
     if (local.has(slug)) continue;
     const session = remote?.session ?? null;

@@ -5,6 +5,7 @@ import { type BundleFile, parseBundle } from "./bundle";
 import { check, epicCarriers } from "./check";
 import { claim, claimBranch, release, remoteEpicOf } from "./claim";
 import { EPIC_TYPES, parseDoc, sessionOf } from "./contract";
+import { repoWithEpicCopies } from "./copies";
 import { draftClaim } from "./draft";
 import { countBySeverity, formatFindings } from "./findings";
 import {
@@ -302,22 +303,6 @@ async function repoForEpic(root: string, repo: PmRepo, slug: string): Promise<Pm
   } catch {
     return repo;
   }
-}
-
-/** Claimed epics are authoritative in their worktree; unclaimed ones stay as loaded. */
-async function repoWithWorktreeEpics(root: string, repo: PmRepo, slugs: string[]): Promise<PmRepo> {
-  const epics = [...repo.epics];
-  for (const slug of slugs) {
-    const target = await epicRoot(root, slug);
-    if (target === root) continue;
-    const fresh = epicBySlug(await loadPmRepo(target).catch(() => repo), slug);
-    if (!fresh) continue;
-    const at = epics.findIndex((e) => e.slug === slug);
-    if (at === -1) epics.push(fresh);
-    else epics[at] = fresh;
-  }
-  epics.sort((a, b) => a.slug.localeCompare(b.slug));
-  return { ...repo, epics };
 }
 
 async function renderAndCommit(root: string, slug: string, verb: string): Promise<RenderPush> {
@@ -784,7 +769,7 @@ export async function main(
         const wt = await worktreeFor(root, claimBranch(slug));
         if (wt) worktrees.set(slug, wt.path);
       }
-      const source = await repoWithWorktreeEpics(root, repo, [...worktrees.keys()]);
+      const source = await repoWithEpicCopies(root, repo);
       const projects = await projectRows(root);
       const report = buildStatus(source, claims, remote, { ...opts, worktrees, projects });
       out(args.json ? json(report) : formatStatus(report));
