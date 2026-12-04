@@ -129,6 +129,12 @@ test("ground rule 2 names the no-remote exception", () => {
   expect(s).toContain("`pm record` commits on the branch the checkout has");
 });
 
+test("commands.md has a board row that tells the agent not to run it", () => {
+  const commands = read("references/commands.md");
+  expect(commands).toMatch(/^\| `board \[--port N\] \[--no-open\]`/m);
+  expect(flat(commands)).toContain("never run it yourself");
+});
+
 test("commands.md has a record row", () => {
   expect(read("references/commands.md")).toMatch(/^\| `record <slug>/m);
 });

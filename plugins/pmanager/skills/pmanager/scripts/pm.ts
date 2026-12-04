@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 import { readFile, writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
+import { runBoard } from "./board-server";
 import { type BundleFile, parseBundle } from "./bundle";
 import { check, epicCarriers } from "./check";
 import { claim, claimBranch, release } from "./claim";
@@ -69,6 +70,7 @@ commands
   record <slug> --harness NAME [--session ID] --kind spec|update -m MSG [--from FILE|-]
                                 write a bundle of documents, log, render, check, commit and push an epic
   status                        epics, owners, stale claims, next task
+  board [--port N] [--no-open]  read-only task board on 127.0.0.1 in the browser; runs until Ctrl-C
   project add <path|url> [--id ID] [--name NAME]
                                 register a project in the manager's docs/pm/projects and map its checkout; commits nothing
   project refresh [ID]          re-read every available project's parts, commands and links (or one)
@@ -106,6 +108,8 @@ flags
   --abandon                     release: mark the epic abandoned (drafts that will not be framed)
   --since REF                   verify: lower bound of the inspected window (default: task updated, else epic created)
   --files P                     verify: extra path to inspect, relative to each repo root (repeatable)
+  --port N                      board: port on 127.0.0.1 (default 7420; 0 picks a free one)
+  --no-open                     board: print the URL without opening a browser
 
 exit codes: 0 ok/warnings, 1 errors or claim refused, 2 usage/environment
 `;
@@ -141,6 +145,8 @@ export interface Args {
   from?: string;
   id?: string;
   name?: string;
+  port?: number;
+  noOpen: boolean;
 }
 
 export function defaultHarness(env = process.env): string {
@@ -173,6 +179,7 @@ export function parseArgs(argv: string[]): Args | null {
     draft: false,
     distinct: false,
     abandon: false,
+    noOpen: false,
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i] ?? "";
@@ -253,6 +260,13 @@ export function parseArgs(argv: string[]): Args | null {
       const f = argv[++i];
       if (!f) return null;
       args.files.push(f);
+    } else if (a === "--port") {
+      const v = argv[++i] ?? "";
+      const n = Number(v);
+      if (!/^\d+$/.test(v) || n > 65535) return null;
+      args.port = n;
+    } else if (a === "--no-open") {
+      args.noOpen = true;
     } else if (a.startsWith("--")) return null;
     else if (args.cmd === "") args.cmd = a;
     else args.positional.push(a);
@@ -614,6 +628,15 @@ export async function main(
   if (args.cmd === "research") return runResearch(root, args);
   // the catalog lives in the main checkout and needs no epics, so it works before docs/pm exists
   if (args.cmd === "project") return runProject(root, args);
+  // the board shows its own empty state, so it starts before docs/pm exists
+  if (args.cmd === "board") {
+    return runBoard(root, {
+      port: args.port,
+      noOpen: args.noOpen,
+      staleDays: args.staleDays,
+      today: () => today(),
+    });
+  }
   // a reservation comes before any docs/pm exists on a cold start
   if (args.cmd === "claim" && args.draft) return runDraft(root, args);
   const opts = { staleDays: args.staleDays, today: today() };
