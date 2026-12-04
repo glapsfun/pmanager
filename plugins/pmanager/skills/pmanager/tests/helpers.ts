@@ -89,6 +89,22 @@ export async function fixtureFiles(): Promise<Record<string, string>> {
   return out;
 }
 
+const FIXTURE_SLUG = "app-performance";
+
+/** The fixture epic's files under another slug. */
+export async function epicAs(slug: string): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  for (const [path, text] of Object.entries(await fixtureFiles())) {
+    if (path.startsWith(`docs/pm/${FIXTURE_SLUG}/`)) {
+      out[path.replace(`docs/pm/${FIXTURE_SLUG}/`, `docs/pm/${slug}/`)] = text.replaceAll(
+        FIXTURE_SLUG,
+        slug,
+      );
+    }
+  }
+  return out;
+}
+
 /** Fixture files with the epic's session block removed (epic unclaimed). */
 export async function unclaimedSeed(): Promise<Record<string, string>> {
   const files = await fixtureFiles();
