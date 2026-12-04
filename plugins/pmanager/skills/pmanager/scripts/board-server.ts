@@ -13,6 +13,12 @@ const HEADERS = {
   "Cache-Control": "no-store",
 };
 
+/** A browser marks requests another site started; those may not make the board fetch or read. */
+function crossSite(req: Request): boolean {
+  const site = req.headers.get("sec-fetch-site");
+  return site !== null && site !== "same-origin" && site !== "none";
+}
+
 /** Only loopback names with the board's own port: a DNS-rebinding page arrives with its own host. */
 export function hostAllowed(host: string | null, port: number): boolean {
   const h = host?.toLowerCase();
@@ -84,8 +90,11 @@ export async function startBoard(opts: BoardServerOptions): Promise<BoardServer>
   const server = Bun.serve({
     hostname: "127.0.0.1",
     port: opts.port,
+    // Bun's development error page carries stack traces and none of the headers above.
+    development: false,
+    error: (e) => respond(JSON.stringify({ error: e.message }), "application/json", 500),
     fetch: async (req, srv) => {
-      if (!hostAllowed(req.headers.get("host"), srv.port ?? opts.port)) {
+      if (!hostAllowed(req.headers.get("host"), srv.port ?? opts.port) || crossSite(req)) {
         return respond("forbidden", "text/plain", 403);
       }
       if (req.method !== "GET") return respond("method not allowed", "text/plain", 405);
@@ -101,7 +110,14 @@ export async function startBoard(opts: BoardServerOptions): Promise<BoardServer>
           return respond(assets.js, "text/javascript; charset=utf-8");
         case "/snapshot": {
           if (url.searchParams.get("fetch") === "1") await refresh();
-          const snap = await snapshot();
+          let snap: BoardSnapshot;
+          try {
+            snap = await snapshot();
+          } catch (e) {
+            // the server is fine; the files are not readable right now
+            const error = e instanceof Error ? e.message : String(e);
+            return respond(JSON.stringify({ error }), "application/json", 500);
+          }
           const since = url.searchParams.get("since");
           const body = since === snap.version ? { unchanged: true, version: since } : snap;
           return respond(JSON.stringify(body), "application/json");
@@ -140,7 +156,9 @@ export function browserCommand(url: string, platform: string = process.platform)
 export function openBrowser(url: string, cmd: string[] = browserCommand(url)): void {
   const warn = () => process.stderr.write(`could not open a browser; open ${url} yourself\n`);
   try {
+    // Its own process group: Ctrl-C on the board must not reach a browser xdg-open runs in the foreground.
     const proc = Bun.spawn(cmd, {
+      detached: true,
       stdin: "ignore",
       stdout: "ignore",
       stderr: "ignore",

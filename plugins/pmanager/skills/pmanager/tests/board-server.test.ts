@@ -137,6 +137,32 @@ describe("server", () => {
   });
 });
 
+describe("server failure and cross-site requests", () => {
+  test("a failed read answers JSON with the security headers", async () => {
+    const b = await start(async () => {
+      throw new Error("boom");
+    });
+    const r = await fetch(`${b.url}snapshot`);
+    expect(r.status).toBe(500);
+    expect(r.headers.get("content-type")).toContain("application/json");
+    expect(r.headers.get("content-security-policy")).toBe(CSP);
+    expect(await r.json()).toEqual({ error: "boom" });
+  });
+
+  test("a cross-site request is refused before it can trigger a fetch", async () => {
+    const b = await start();
+    const cross = await fetch(`${b.url}snapshot?fetch=1`, {
+      headers: { "sec-fetch-site": "cross-site" },
+    });
+    expect(cross.status).toBe(403);
+    expect(fetches).toBe(1);
+    for (const site of ["same-origin", "none"]) {
+      const r = await fetch(`${b.url}snapshot`, { headers: { "sec-fetch-site": site } });
+      expect(r.status).toBe(200);
+    }
+  });
+});
+
 describe("runBoard", () => {
   const args = { noOpen: false, staleDays: 14, today };
 
@@ -208,6 +234,24 @@ describe("browser and signals", () => {
       });
       expect(err).toContain("could not open a browser; open http://127.0.0.1:2/ yourself\n");
       expect(err).toContain("could not open a browser; open http://127.0.0.1:3/ yourself\n");
+    },
+  );
+
+  test.skipIf(process.platform === "win32")(
+    "openBrowser starts the opener in its own process group, so Ctrl-C on the board spares it",
+    async () => {
+      const bin = await makeTempDir("opener-group");
+      const log = join(bin, "pgid.txt");
+      const opener = join(bin, "opener");
+      await writeFile(opener, `#!/bin/sh\nps -o pgid= -p $$ > "${log}"\n`);
+      await chmod(opener, 0o755);
+      openBrowser("http://127.0.0.1:4/", [opener]);
+      for (let i = 0; i < 50 && !(await exists(log)); i++) await Bun.sleep(20);
+      for (let i = 0; i < 50 && (await readFile(log, "utf8")).trim() === ""; i++) {
+        await Bun.sleep(20);
+      }
+      const ps = Bun.spawnSync(["ps", "-o", "pgid=", "-p", String(process.pid)]);
+      expect((await readFile(log, "utf8")).trim()).not.toBe(ps.stdout.toString().trim());
     },
   );
 
