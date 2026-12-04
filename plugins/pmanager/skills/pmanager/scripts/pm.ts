@@ -3,20 +3,12 @@ import { readFile, writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import { type BundleFile, parseBundle } from "./bundle";
 import { check, epicCarriers } from "./check";
-import { claim, claimBranch, release, remoteEpicOf } from "./claim";
+import { claim, claimBranch, release } from "./claim";
 import { EPIC_TYPES, parseDoc, sessionOf } from "./contract";
-import { listEpicCopies, readEpicCopy, repoWithEpicCopies } from "./copies";
+import { listEpicCopies, readEpicCopy } from "./copies";
 import { draftClaim } from "./draft";
 import { countBySeverity, formatFindings } from "./findings";
-import {
-  commitPaths,
-  fetchOrigin,
-  git,
-  hasRemote,
-  listFetchedBranches,
-  pushSetUpstream,
-  repoRoot,
-} from "./git";
+import { commitPaths, git, pushSetUpstream, repoRoot } from "./git";
 import { buildHandoff, loadLocalRepoMap, readLocalRepoMap, repoMapPmDir } from "./handoff";
 import {
   addProject,
@@ -52,10 +44,13 @@ import { buildResearch, formatResearch, memoryOnce, normalizeKeywords } from "./
 import { ownershipProblem } from "./session";
 import {
   buildStatus,
+  fetchRemoteState,
   formatStatus,
   type ProjectStatusRow,
   type RemoteClaims,
   type RemoteState,
+  readRemoteClaims,
+  statusSource,
 } from "./status";
 import { buildVerify, formatVerify, type RepoTarget, resolveRepos, resolveTarget } from "./verify";
 import { removeWorktree, worktreeFor } from "./worktree";
@@ -326,14 +321,9 @@ function renderPushFailure(slug: string, r: RenderPush): string {
 async function remoteClaims(
   root: string,
 ): Promise<{ remote: RemoteState; claims: RemoteClaims | null }> {
-  if (!(await hasRemote(root))) return { remote: "none", claims: null };
-  if (!(await fetchOrigin(root))) return { remote: "unreachable", claims: null };
-  // The pruned fetch above made the remote-tracking refs exact, so list them locally
-  // instead of paying a second round trip to origin.
-  const slugs = (await listFetchedBranches(root, "pm/")).map((b) => b.slice("pm/".length));
-  const epics = await Promise.all(slugs.map((slug) => remoteEpicOf(root, slug)));
-  const claims: RemoteClaims = new Map(slugs.map((slug, i) => [slug, epics[i] ?? null]));
-  return { remote: "ok", claims };
+  const remote = await fetchRemoteState(root);
+  // The pruned fetch made the remote-tracking refs exact, so the claims are read locally.
+  return { remote, claims: remote === "ok" ? await readRemoteClaims(root) : null };
 }
 
 /** The catalog always comes from the main checkout, like repos.json, wherever pm runs. */
@@ -767,15 +757,8 @@ export async function main(
     }
     case "status": {
       const { remote, claims } = await remoteClaims(root);
-      const slugs = [...new Set([...repo.epics.map((e) => e.slug), ...(claims?.keys() ?? [])])];
-      const worktrees = new Map<string, string>();
-      for (const slug of slugs) {
-        const wt = await worktreeFor(root, claimBranch(slug));
-        if (wt) worktrees.set(slug, wt.path);
-      }
-      const source = await repoWithEpicCopies(root, repo);
+      const { source, worktrees, checkout } = await statusSource(root, repo, claims);
       const projects = await projectRows(root);
-      const checkout = new Set(repo.epics.map((e) => e.slug));
       const report = buildStatus(source, claims, remote, {
         ...opts,
         worktrees,

@@ -1,14 +1,48 @@
 import { relative } from "node:path";
 import { isStale, milestoneOrder } from "./check";
-import { claimBranch, type RemoteEpic } from "./claim";
+import { CLAIM_PREFIX, claimBranch, type RemoteEpic, remoteEpicOf } from "./claim";
 import { getList, getString, type Session, sessionOf } from "./contract";
+import { repoWithEpicCopies } from "./copies";
+import { fetchOrigin, hasRemote, listFetchedBranches } from "./git";
 import { type Availability, formatAvailability } from "./projects";
 import { LOG_END, LOG_START, repoShortName, taskCounts } from "./render";
 import type { EpicRecord, PmRepo, TaskDoc } from "./repo";
+import { worktreeFor } from "./worktree";
 
 /** slug -> epic as read from origin/pm/<slug>; null when the branch exists but the epic is unreadable. */
 export type RemoteClaims = Map<string, RemoteEpic | null>;
 export type RemoteState = "ok" | "none" | "unreachable";
+
+/** Refreshes origin/pm/* when there is an origin; the result says whether its claims can be trusted. */
+export async function fetchRemoteState(root: string): Promise<RemoteState> {
+  if (!(await hasRemote(root))) return "none";
+  return (await fetchOrigin(root)) ? "ok" : "unreachable";
+}
+
+/** Claims as the last fetch left them in the remote-tracking refs; reads no network. */
+export async function readRemoteClaims(root: string): Promise<RemoteClaims> {
+  const slugs = (await listFetchedBranches(root, CLAIM_PREFIX)).map((b) =>
+    b.slice(CLAIM_PREFIX.length),
+  );
+  const epics = await Promise.all(slugs.map((slug) => remoteEpicOf(root, slug)));
+  return new Map(slugs.map((slug, i) => [slug, epics[i] ?? null]));
+}
+
+/** What buildStatus reads besides the claims: each epic's copy, its worktree, and the checkout's slugs. */
+export async function statusSource(
+  root: string,
+  repo: PmRepo,
+  claims: RemoteClaims | null,
+): Promise<{ source: PmRepo; worktrees: Map<string, string>; checkout: Set<string> }> {
+  const slugs = [...new Set([...repo.epics.map((e) => e.slug), ...(claims?.keys() ?? [])])];
+  const worktrees = new Map<string, string>();
+  for (const slug of slugs) {
+    const wt = await worktreeFor(root, claimBranch(slug));
+    if (wt) worktrees.set(slug, wt.path);
+  }
+  const source = await repoWithEpicCopies(root, repo);
+  return { source, worktrees, checkout: new Set(repo.epics.map((e) => e.slug)) };
+}
 
 export interface NextTask {
   id: string;
