@@ -1,17 +1,22 @@
 // DOM glue for the board page. Everything worth testing lives in board-view.ts.
 import type { BoardEpic, BoardSnapshot, BoardTask } from "../board";
 import {
+  applyOutcome,
   cardText,
   columns,
   countText,
+  epicSummary,
   epicText,
+  filterSummary,
   formatHash,
   goneText,
   isFiltered,
+  type LoadState,
+  type Outcome,
   POLL_MS,
   parseHash,
+  problemBanner,
   problemsTitle,
-  STOPPED_TEXT,
   statusLabel,
   statusText,
   type ViewState,
@@ -22,10 +27,10 @@ const PRIORITIES = ["must", "should", "could"];
 
 type Child = Node | string | null | false | undefined;
 
-let snap: BoardSnapshot | null = null;
+let load: LoadState = { snap: null, problem: null };
 let view: ViewState = parseHash(location.hash);
-let failing = false;
 let refreshing = false;
+let filtersOpen = false;
 let pendingFocus: string | null = null;
 const narrow = window.matchMedia("(max-width: 640px)");
 
@@ -79,16 +84,21 @@ function closeTask(): void {
 }
 
 function header(): HTMLElement {
+  const snap = load.snap;
   const status = h(
     "p",
     { class: snap?.remote === "unreachable" ? "muted status-warn" : "muted", role: "status" },
     snap ? statusText(snap) : LOADING,
   );
-  const refresh = button(refreshing ? "Refreshing…" : "Refresh", () => void refreshNow(), {
-    class: "btn",
-    "data-focus": "refresh",
-  });
-  refresh.disabled = refreshing || !snap;
+  // aria-disabled, not disabled: a disabled button drops keyboard focus to the page body
+  const busy = refreshing || !snap;
+  const refresh = button(
+    refreshing ? "Refreshing…" : "Refresh",
+    () => {
+      if (!busy) void refreshNow();
+    },
+    { class: "btn", "data-focus": "refresh", "aria-disabled": String(busy) },
+  );
   return h(
     "header",
     { class: "top" },
@@ -102,12 +112,14 @@ function header(): HTMLElement {
   );
 }
 
-function stoppedBanner(s: BoardSnapshot): HTMLElement {
+function loadBanner(): HTMLElement | null {
+  const banner = problemBanner(load);
+  if (!banner) return null;
   return h(
     "div",
     { class: "banner", role: "alert" },
-    h("p", { class: "banner-title" }, "Not updating"),
-    h("p", {}, STOPPED_TEXT(s.readAt)),
+    h("p", { class: "banner-title" }, banner.title),
+    h("p", {}, banner.text),
   );
 }
 
@@ -148,6 +160,7 @@ function epicRow(e: BoardEpic): HTMLElement {
         h("span", { class: "epic-slug" }, e.slug),
         h("span", { class: "epic-title" }, e.title),
       ),
+      h("span", { class: "epic-summary" }, epicSummary(e)),
       h(
         "span",
         { class: "epic-badge-cell" },
@@ -156,7 +169,7 @@ function epicRow(e: BoardEpic): HTMLElement {
       h(
         "span",
         { class: "epic-progress" },
-        h("span", {}, t.progress),
+        h("span", { class: "epic-progress-text" }, t.progress),
         h("span", { class: "bar", "aria-hidden": "true" }, fill),
       ),
       h("span", { class: "epic-work" }, t.work),
@@ -165,8 +178,8 @@ function epicRow(e: BoardEpic): HTMLElement {
         { class: "epic-where" },
         h("span", {}, e.source),
         h("span", { class: t.staleClaim ? "status-warn" : "" }, t.claim),
-        t.missing && h("span", { class: "epic-missing" }, t.missing),
       ),
+      t.missing && h("span", { class: "epic-missing" }, t.missing),
     ],
     () => setView({ epic: active ? null : e.slug, selected: null }),
     { class: "epic", "aria-pressed": String(active), "data-focus": `epic:${e.slug}` },
@@ -210,9 +223,31 @@ function filters(s: BoardSnapshot): HTMLElement {
   const descoped = h("input", { type: "checkbox", "data-focus": "filter:descoped" });
   descoped.checked = view.showDescoped;
   descoped.addEventListener("change", () => setView({ showDescoped: descoped.checked }));
-  return h(
-    "section",
-    { class: "filters", "aria-label": "Filters" },
+  const toggle = h(
+    "div",
+    { class: "filters-toggle" },
+    button(
+      filterSummary(view),
+      () => {
+        filtersOpen = !filtersOpen;
+        render();
+      },
+      {
+        class: "btn",
+        "aria-expanded": String(filtersOpen),
+        "aria-controls": "filter-controls",
+        "data-focus": "filters-toggle",
+      },
+    ),
+    isFiltered(view) &&
+      button("Clear", () => setView({ epic: null, priority: null, repo: null }), {
+        class: "link-btn",
+        "data-focus": "clear-narrow",
+      }),
+  );
+  const controls = h(
+    "div",
+    { class: "filter-controls", id: "filter-controls" },
     select(
       "Epic",
       view.epic,
@@ -238,6 +273,12 @@ function filters(s: BoardSnapshot): HTMLElement {
         "data-focus": "clear",
       }),
     h("p", { class: "muted count" }, countText(s, view)),
+  );
+  return h(
+    "section",
+    { class: filtersOpen ? "filters filters-open" : "filters", "aria-label": "Filters" },
+    toggle,
+    controls,
   );
 }
 
@@ -386,10 +427,10 @@ function render(): void {
   const app = document.getElementById("app");
   if (!app) return;
   const focused = (document.activeElement as HTMLElement | null)?.dataset.focus ?? null;
-  const parts: Child[] = [header()];
-  if (snap && failing) parts.push(stoppedBanner(snap));
+  const snap = load.snap;
+  const parts: Child[] = [header(), loadBanner()];
   if (!snap) {
-    parts.push(h("p", { class: "muted", role: "status" }, LOADING));
+    if (!load.problem) parts.push(h("p", { class: "muted", role: "status" }, LOADING));
   } else if (snap.epics.length === 0 && snap.tasks.length === 0 && snap.problems.length === 0) {
     parts.push(emptyState(snap));
   } else {
@@ -418,35 +459,46 @@ function render(): void {
   }
 }
 
-async function load(url: string): Promise<boolean> {
+/** offline: no server answered; error: the server answered but could not read the files */
+async function fetchOutcome(url: string): Promise<Outcome> {
+  let r: Response;
   try {
-    const r = await fetch(url);
-    if (!r.ok) throw new Error(String(r.status));
-    const body = (await r.json()) as BoardSnapshot | { unchanged: true };
-    const wasFailing = failing;
-    failing = false;
-    if ("unchanged" in body) return wasFailing;
-    snap = body;
-    return true;
+    r = await fetch(url);
   } catch {
-    const changed = !failing;
-    failing = true;
-    return changed;
+    return { kind: "offline" };
   }
+  const body = (await r.json().catch(() => null)) as
+    | BoardSnapshot
+    | { unchanged: true }
+    | { error: string }
+    | null;
+  if (!r.ok || !body) {
+    return { kind: "error", message: body && "error" in body ? body.error : `HTTP ${r.status}` };
+  }
+  if ("error" in body) return { kind: "error", message: body.error };
+  return "unchanged" in body ? { kind: "unchanged" } : { kind: "snapshot", snap: body };
 }
 
 async function poll(): Promise<void> {
-  const since = snap ? `?since=${encodeURIComponent(snap.version)}` : "";
-  if (await load(`/snapshot${since}`)) render();
-  setTimeout(() => void poll(), POLL_MS);
+  try {
+    const since = load.snap ? `?since=${encodeURIComponent(load.snap.version)}` : "";
+    const next = applyOutcome(load, await fetchOutcome(`/snapshot${since}`));
+    load = next.state;
+    if (next.changed) render();
+  } finally {
+    setTimeout(() => void poll(), POLL_MS);
+  }
 }
 
 async function refreshNow(): Promise<void> {
   refreshing = true;
   render();
-  await load("/snapshot?fetch=1");
-  refreshing = false;
-  render();
+  try {
+    load = applyOutcome(load, await fetchOutcome("/snapshot?fetch=1")).state;
+  } finally {
+    refreshing = false;
+    render();
+  }
 }
 
 window.addEventListener("hashchange", () => {

@@ -67,7 +67,7 @@ dd {
   cursor: pointer;
 }
 
-.btn:disabled {
+.btn[aria-disabled="true"] {
   color: #52525b;
   cursor: progress;
 }
@@ -188,6 +188,19 @@ dd {
   background: #eff6ff;
 }
 
+/* .epics clips overflow, so the ring is drawn inside the row */
+.epic:focus-visible {
+  outline-offset: -3px;
+}
+
+.epic-summary {
+  display: none;
+  flex: 1 1 100%;
+  order: 2;
+  font-size: 12px;
+  color: #3f3f46;
+}
+
 .epic-name {
   flex: 999 1 300px;
   min-width: 0;
@@ -276,6 +289,8 @@ dd {
 }
 
 .epic-missing {
+  flex: 1 1 100%;
+  order: 4;
   padding: 6px 8px;
   border-radius: 6px;
   background: #fff7ed;
@@ -284,6 +299,22 @@ dd {
 
 /* filters */
 .filters {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.filters-toggle {
+  display: none;
+  gap: 8px;
+}
+
+.filters-toggle .btn {
+  flex: 1 1 auto;
+  text-align: left;
+}
+
+.filter-controls {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
@@ -451,6 +482,11 @@ dd {
   color: #18181b;
   font-size: 13px;
   cursor: pointer;
+}
+
+/* the tab row scrolls sideways and clips overflow, so the ring is drawn inside */
+.tab:focus-visible {
+  outline-offset: -3px;
 }
 
 .tab[aria-pressed="true"] {
@@ -645,6 +681,49 @@ dd {
 
   .tabs {
     display: flex;
+  }
+
+  .epic {
+    gap: 6px 8px;
+    padding: 12px;
+  }
+
+  .epic-name {
+    flex: 1 1 auto;
+  }
+
+  .epic-badge-cell {
+    flex: 0 0 auto;
+  }
+
+  .epic-title,
+  .epic-work,
+  .epic-where,
+  .epic-progress-text {
+    display: none;
+  }
+
+  .epic-summary {
+    display: block;
+  }
+
+  .epic-progress {
+    flex: 1 1 100%;
+    order: 3;
+  }
+
+  .filters-toggle {
+    display: flex;
+  }
+
+  .filter-controls {
+    display: none;
+  }
+
+  .filters-open .filter-controls {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
   }
 
   .columns {

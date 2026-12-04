@@ -206,3 +206,62 @@ export const STOPPED_TEXT = (readAt: string): string =>
 export function goneText(key: string): string {
   return `${key.replace("/", " · ")} is no longer on the board.`;
 }
+
+/** One line per epic on narrow screens: progress, work, and a stale claim when there is one. */
+export function epicSummary(e: BoardEpic): string {
+  const t = epicText(e);
+  return [t.progress, t.work, ...(t.staleClaim ? ["stale claim"] : [])].join(" · ");
+}
+
+/** The label of the narrow-screen button that opens the filters. */
+export function filterSummary(v: ViewState): string {
+  const active = [v.epic, v.priority, v.repo].filter((x): x is string => Boolean(x));
+  return active.length > 0 ? `Filters: ${active.join(", ")}` : "Filters";
+}
+
+export type Outcome =
+  | { kind: "snapshot"; snap: BoardSnapshot }
+  | { kind: "unchanged" }
+  | { kind: "error"; message: string }
+  | { kind: "offline" };
+
+export interface LoadState {
+  snap: BoardSnapshot | null;
+  /** error: the server answered but could not read the files; offline: no server answered */
+  problem: { kind: "error"; message: string } | { kind: "offline" } | null;
+}
+
+/** The state after one poll, and whether the page needs a re-render. */
+export function applyOutcome(prev: LoadState, o: Outcome): { state: LoadState; changed: boolean } {
+  switch (o.kind) {
+    case "snapshot":
+      return { state: { snap: o.snap, problem: null }, changed: true };
+    case "unchanged":
+      return { state: { snap: prev.snap, problem: null }, changed: prev.problem !== null };
+    case "error": {
+      const same = prev.problem?.kind === "error" && prev.problem.message === o.message;
+      return {
+        state: { snap: prev.snap, problem: { kind: "error", message: o.message } },
+        changed: !same,
+      };
+    }
+    case "offline":
+      return {
+        state: { snap: prev.snap, problem: { kind: "offline" } },
+        changed: prev.problem?.kind !== "offline",
+      };
+  }
+}
+
+export function problemBanner(s: LoadState): { title: string; text: string } | null {
+  if (!s.problem) return null;
+  if (s.problem.kind === "error") {
+    return { title: "Could not read docs/pm", text: `${s.problem.message}. Retrying every 3 s.` };
+  }
+  return {
+    title: "Not updating",
+    text: s.snap
+      ? STOPPED_TEXT(s.snap.readAt)
+      : "The board process is not running. Start it again with pm board.",
+  };
+}

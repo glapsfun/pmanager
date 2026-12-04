@@ -1,17 +1,21 @@
 import { describe, expect, test } from "bun:test";
 import type { BoardEpic, BoardSnapshot, BoardTask } from "../scripts/board";
 import {
+  applyOutcome,
   cardText,
   columns,
   countText,
   DEFAULT_VIEW,
+  epicSummary,
   epicText,
+  filterSummary,
   filterTasks,
   formatHash,
   goneText,
   hhmm,
   isFiltered,
   parseHash,
+  problemBanner,
   problemsTitle,
   STOPPED_TEXT,
   statusLabel,
@@ -289,5 +293,68 @@ describe("hash", () => {
     expect(parseHash("#tab=nope&x=1")).toEqual(DEFAULT_VIEW);
     expect(parseHash("")).toEqual(DEFAULT_VIEW);
     expect(formatHash(DEFAULT_VIEW)).toBe("");
+  });
+});
+
+describe("loading outcomes", () => {
+  const empty = { snap: null, problem: null };
+
+  test("a snapshot replaces the old one and clears any problem", () => {
+    const r = applyOutcome(
+      { snap: null, problem: { kind: "offline" } },
+      {
+        kind: "snapshot",
+        snap: snap(),
+      },
+    );
+    expect(r.state.snap?.version).toBe("v1");
+    expect(r.state.problem).toBeNull();
+    expect(r.changed).toBe(true);
+  });
+
+  test("unchanged only re-renders when it clears a problem", () => {
+    const ok = { snap: snap(), problem: null };
+    expect(applyOutcome(ok, { kind: "unchanged" }).changed).toBe(false);
+    const was = { snap: snap(), problem: { kind: "offline" as const } };
+    expect(applyOutcome(was, { kind: "unchanged" })).toEqual({ state: ok, changed: true });
+  });
+
+  test("a read error on the first load is a problem, not endless loading", () => {
+    const r = applyOutcome(empty, { kind: "error", message: "EACCES: T01.md" });
+    expect(r.changed).toBe(true);
+    expect(problemBanner(r.state)).toEqual({
+      title: "Could not read docs/pm",
+      text: "EACCES: T01.md. Retrying every 3 s.",
+    });
+    expect(applyOutcome(r.state, { kind: "error", message: "EACCES: T01.md" }).changed).toBe(false);
+  });
+
+  test("an unreachable server says the process stopped, with or without data", () => {
+    const withData = applyOutcome({ snap: snap(), problem: null }, { kind: "offline" }).state;
+    expect(problemBanner(withData)).toEqual({
+      title: "Not updating",
+      text: STOPPED_TEXT(LOCAL_0905),
+    });
+    expect(problemBanner(applyOutcome(empty, { kind: "offline" }).state)).toEqual({
+      title: "Not updating",
+      text: "The board process is not running. Start it again with pm board.",
+    });
+    expect(problemBanner({ snap: snap(), problem: null })).toBeNull();
+  });
+});
+
+describe("narrow screens", () => {
+  test("epic summary is one line: progress, work and a stale claim", () => {
+    const [a, , c] = snap().epics.map(epicSummary);
+    expect(a).toBe("1 of 4 tasks done · 1 blocked · next T02");
+    expect(c).toBe("No tasks · No plan yet · stale claim");
+  });
+
+  test("filter summary names the active filters", () => {
+    expect(filterSummary(DEFAULT_VIEW)).toBe("Filters");
+    expect(filterSummary(view({ epic: "a" }))).toBe("Filters: a");
+    expect(filterSummary(view({ epic: "a", priority: "must", repo: "pm-example/infra" }))).toBe(
+      "Filters: a, must, pm-example/infra",
+    );
   });
 });
