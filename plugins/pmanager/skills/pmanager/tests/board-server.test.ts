@@ -90,6 +90,17 @@ describe("server", () => {
     expect(b.url).toBe(`http://127.0.0.1:${b.port}/`);
   });
 
+  test("the page has no inline styles or scripts and the bundle holds the page copy", async () => {
+    const b = await start();
+    const html = await (await fetch(b.url)).text();
+    expect(html).toContain('id="app"');
+    expect(html).not.toContain("style=");
+    expect(html).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/);
+    const js = await (await fetch(`${b.url}board.js`)).text();
+    expect(js).toContain("Reading docs/pm and each epic");
+    expect(js).toContain("This board is read-only.");
+  });
+
   test("refuses foreign hosts, other methods and unknown paths", async () => {
     const b = await start();
     expect((await fetch(b.url, { headers: { host: "evil.example" } })).status).toBe(403);

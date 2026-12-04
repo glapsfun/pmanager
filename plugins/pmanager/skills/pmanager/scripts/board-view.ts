@@ -33,6 +33,11 @@ const LABELS: Record<BoardStatus, string> = {
 const isStatus = (s: string | null): s is BoardStatus =>
   s !== null && (TASK_STATUSES as readonly string[]).includes(s);
 
+/** The column name for a task status; anything outside the contract shows as written. */
+export function statusLabel(status: string): string {
+  return isStatus(status) ? LABELS[status] : status;
+}
+
 export function parseHash(hash: string): ViewState {
   const p = new URLSearchParams(hash.replace(/^#/, ""));
   const tab = p.get("tab");

@@ -14,6 +14,7 @@ import {
   parseHash,
   problemsTitle,
   STOPPED_TEXT,
+  statusLabel,
   statusText,
   type ViewState,
 } from "../scripts/board-view";
@@ -262,6 +263,17 @@ describe("header and banners", () => {
     );
     expect(goneText("a/T07")).toBe("a · T07 is no longer on the board.");
   });
+});
+
+test("statusLabel names contract statuses and passes others through", () => {
+  expect(["todo", "in-progress", "blocked", "done", "descoped"].map(statusLabel)).toEqual([
+    "To do",
+    "In progress",
+    "Blocked",
+    "Done",
+    "Descoped",
+  ]);
+  expect(statusLabel("unknown")).toBe("unknown");
 });
 
 describe("hash", () => {
