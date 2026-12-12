@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { parseArgs } from "../scripts/pm";
 import { worktreeFor, worktreePath } from "../scripts/worktree";
 import {
   copyFixture,
@@ -624,5 +625,24 @@ describe("catalog errors stay in the main checkout", () => {
     expect(main.code).toBe(1);
     expect(main.stdout).toContain("E-PRJ-001");
     expect((await run(["check", "--epic", "app-performance"], a)).code).toBe(0);
+  });
+});
+
+describe("board args", () => {
+  test("--port takes 0 to 65535 and --no-open is a switch", () => {
+    expect(parseArgs(["board", "--port", "0"])?.port).toBe(0);
+    expect(parseArgs(["board", "--port", "7421"])?.port).toBe(7421);
+    expect(parseArgs(["board", "--no-open"])?.noOpen).toBe(true);
+    expect(parseArgs(["board"])?.noOpen).toBe(false);
+    for (const bad of ["70000", "abc", "-1", "1.5"]) {
+      expect(parseArgs(["board", "--port", bad])).toBeNull();
+    }
+  });
+
+  test("usage lists board and its flags", async () => {
+    const r = await run([], await localRepo());
+    expect(r.stderr).toContain("board [--port N] [--no-open]");
+    expect(r.stderr).toContain("--no-open");
+    expect(r.stderr).toContain("default 7420; 0 picks a free one");
   });
 });

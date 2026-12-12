@@ -97,6 +97,15 @@ command.
 Or just describe the problem in plain words; the skill triggers on planning
 and scoping requests without the explicit command.
 
+## Board
+
+To see every epic's tasks by status in your browser, run
+`bun run <skill folder>/scripts/pm.ts board` from the manager repository, where
+`<skill folder>` is the folder that holds the skill's `SKILL.md`. It serves a
+read-only page on 127.0.0.1 (port 7420, or `--port N`), opens it, and re-reads
+the planning files every few seconds until you press Ctrl-C. Changes still go
+through `/pmanager`.
+
 ## What it will never do
 
 - Write plan or tasks before you approve the epic framing — with one

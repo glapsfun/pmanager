@@ -2,10 +2,27 @@ import { describe, expect, test } from "bun:test";
 import { readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { loadPmRepo } from "../scripts/repo";
-import { buildStatus, formatStatus, nextTask } from "../scripts/status";
-import { copyFixture, makeTempDir } from "./helpers";
+import {
+  buildStatus,
+  fetchRemoteState,
+  formatStatus,
+  nextTask,
+  readRemoteClaims,
+  statusSource,
+} from "../scripts/status";
+import { worktreePath } from "../scripts/worktree";
+import {
+  copyFixture,
+  gitOk,
+  initGitRepo,
+  makeTempDir,
+  remoteWithClones,
+  runPm,
+  unclaimedSeed,
+} from "./helpers";
 
 const OPTS = { staleDays: 14, today: "2026-09-15" };
+const ENV = { env: { PM_TODAY: "2026-09-15", PM_HARNESS: "test-harness" } };
 
 async function fixture() {
   const root = await makeTempDir("status");
@@ -275,5 +292,35 @@ describe("memo in status", () => {
     const report = buildStatus(await loadPmRepo(root), null, "none", OPTS);
     expect(report.memo).toBeNull();
     expect(formatStatus(report)).toContain("memo: absent\n");
+  });
+});
+
+describe("status inputs", () => {
+  test("readRemoteClaims reads claims from fetched refs without the network", async () => {
+    const { bare, a, b } = await remoteWithClones(await unclaimedSeed());
+    expect((await runPm(["claim", "app-performance", "--harness", "h"], a, ENV)).code).toBe(0);
+    await gitOk(["fetch", "-q", "origin", "+refs/heads/pm/*:refs/remotes/origin/pm/*"], b);
+    await rm(bare, { recursive: true, force: true });
+    const claims = await readRemoteClaims(b);
+    expect(claims.get("app-performance")?.session?.harness).toBe("h");
+  });
+
+  test("fetchRemoteState is none, unreachable or ok", async () => {
+    const lone = await makeTempDir("lone");
+    await initGitRepo(lone);
+    expect(await fetchRemoteState(lone)).toBe("none");
+    const { bare, a } = await remoteWithClones(await unclaimedSeed());
+    expect(await fetchRemoteState(a)).toBe("ok");
+    await rm(bare, { recursive: true, force: true });
+    expect(await fetchRemoteState(a)).toBe("unreachable");
+  });
+
+  test("statusSource reads each epic from the copy listEpicCopies picks", async () => {
+    const { a } = await remoteWithClones(await unclaimedSeed());
+    expect((await runPm(["claim", "app-performance", "--harness", "h"], a, ENV)).code).toBe(0);
+    const { source, worktrees, checkout } = await statusSource(a, await loadPmRepo(a), null);
+    expect(source.epics.find((e) => e.slug === "app-performance")?.source).toBe("worktree");
+    expect(worktrees.get("app-performance")).toBe(worktreePath(a, "app-performance"));
+    expect(checkout.has("app-performance")).toBe(true);
   });
 });

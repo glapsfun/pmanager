@@ -4,8 +4,8 @@ import { join } from "node:path";
 import { type EpicCopy, listEpicCopies, readEpicCopy } from "../scripts/copies";
 import { worktreePath } from "../scripts/worktree";
 import {
+  epicAs,
   exists,
-  fixtureFiles,
   gitOk,
   makeTempDir,
   remoteWithClones,
@@ -43,17 +43,6 @@ async function copyOf(root: string, slug: string): Promise<EpicCopy | undefined>
 async function setTaskStatus(root: string, slug: string, file: string, to: string): Promise<void> {
   const p = join(root, "docs/pm", slug, "tasks", file);
   await writeFile(p, (await readFile(p, "utf8")).replace(/^status: \S+$/m, `status: ${to}`));
-}
-
-/** The fixture epic's files under another slug. */
-async function epicAs(slug: string): Promise<Record<string, string>> {
-  const out: Record<string, string> = {};
-  for (const [path, text] of Object.entries(await fixtureFiles())) {
-    if (path.startsWith(`docs/pm/${SLUG}/`)) {
-      out[path.replace(`docs/pm/${SLUG}/`, `docs/pm/${slug}/`)] = text.replaceAll(SLUG, slug);
-    }
-  }
-  return out;
 }
 
 /** Commits an edit on a branch without checking it out in `repo`'s own worktree. */
