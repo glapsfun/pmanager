@@ -297,7 +297,11 @@ export function formatNext(r: NextReport): string {
     lines.push(`ready (${r.ready.length} of ${r.total})`);
     for (const e of r.ready)
       lines.push(`  ${String(e.rank).padStart(w.rank)}  ${cells(e, tail(e))}`);
-  } else lines.push(r.active.length > 0 ? "ready: none" : "no active epics");
+  } else {
+    // An active epic left out for broken dependencies is still active.
+    const anyActive = r.active.length > 0 || r.leftOut.some((l) => ACTIVE.has(l.status));
+    lines.push(anyActive ? "ready: none" : "no active epics");
+  }
   for (const line of [notReadyLine(r), leftOutLine(r)]) if (line) lines.push(line);
   return `${lines.join("\n")}\n`;
 }

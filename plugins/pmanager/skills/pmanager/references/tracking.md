@@ -134,4 +134,5 @@ durable was learned, `pm render --epic <slug> --session <id>`, `pm check
 `memory.md` (the single source for the command and its rules). Post a
 compact status after: the `pm status` line for the epic, tasks by status,
 current blockers, suggested next task (the first ready line
-`pm next --epic <slug>` prints).
+`pm next --epic <slug>` prints: milestone order, then priority, where a
+task that unblocks must work counts as must).

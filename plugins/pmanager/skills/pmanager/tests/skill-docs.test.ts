@@ -262,3 +262,19 @@ test("SKILL.md answers what's next with pm next and keeps RICE for which epic fi
 test("tracking.md takes the suggested next task from pm next --epic", () => {
   expect(read("references/tracking.md")).toContain("pm next --epic <slug>");
 });
+
+test("the status-query route sends what's next only to pm next, never prioritization.md", () => {
+  const route = flat(between(SKILL, "- **Status query**", "- **Claim management**"));
+  const first = route.split(". ")[0] ?? "";
+  expect(first).toContain("pm status");
+  expect(first).not.toContain("what's next");
+  expect(route).toMatch(/"what's next"[^.]*`pm next`/);
+  expect(route).toMatch(/never[^.]*prioritization\.md/);
+});
+
+test("tracking.md's write-back names the lift", () => {
+  const tracking = read("references/tracking.md");
+  const writeBack = flat(tracking.slice(tracking.indexOf("## Write-back")));
+  expect(writeBack).toContain("pm next --epic <slug>");
+  expect(writeBack).toMatch(/unblocks/);
+});

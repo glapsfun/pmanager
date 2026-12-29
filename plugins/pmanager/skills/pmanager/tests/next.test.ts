@@ -485,6 +485,21 @@ describe("formatNext", () => {
     expect(allDone).not.toContain("left out:");
   });
 
+  test("an active epic left out for dependency errors is not reported as no active epics", () => {
+    const cycle = epic(
+      "alpha",
+      [
+        { id: "T02", status: "todo", priority: "must", deps: ["T03"] },
+        { id: "T03", status: "todo", priority: "must", deps: ["T02"] },
+      ],
+      { status: "in-progress" },
+    );
+    const text = formatNext(report([cycle]));
+    expect(text).toContain("ready: none");
+    expect(text).not.toContain("no active epics");
+    expect(text).toContain("left out: alpha: dependency cycle T02 -> T03 -> T02, run pm check");
+  });
+
   test("formatNext with a cut list says how many it shows", () => {
     const many = epic(
       "alpha",

@@ -114,11 +114,11 @@ continue.
   search); skip Phases 1–5. A claimed epic's documents live in the
   worktree on the `worktree:` line of its `pm status` row; read and edit
   them there.
-- **Status query** — "where are we on…", "what's next" → answer from
-  `pm status` + the epic's plan/tasks; write nothing unless asked. For
-  "what's next", run `pm next` (`pm next --epic <slug>` for one epic) and
-  give its top line first, reading no plan or task file unless the user
-  asks about a task.
+- **Status query** — "where are we on…" → answer from `pm status` + the
+  epic's plan/tasks; write nothing unless asked.
+  For "what's next", run `pm next` (`pm next --epic <slug>` for one epic)
+  and give its top line first, reading no plan or task file unless the
+  user asks about a task, and never prioritization.md.
 - **Claim management** — "release the argocd epic", "take over
   infra-netbird-vm" → run `release` or `claim --takeover` per
   `references/commands.md`, confirm in one line, write nothing else. A
