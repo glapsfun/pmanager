@@ -646,3 +646,95 @@ describe("board args", () => {
     expect(r.stderr).toContain("default 7420; 0 picks a free one");
   });
 });
+
+describe("next", () => {
+  const setField = async (path: string, from: string, to: string) =>
+    Bun.write(path, (await readFile(path, "utf8")).replace(from, to));
+
+  test("pm next ranks the fixture's ready tasks and exits 0", async () => {
+    const r = await run(["next"], await localRepo());
+    expect(r.code).toBe(0);
+    expect(r.stdout).toMatch(/^ {2}1\s+app-performance\/T01\s/m);
+    expect(r.stdout).toMatch(/^ {2}2\s+app-performance\/T04\s/m);
+    expect(r.stdout).toMatch(/^ready \(2 of 2\)$/m);
+    expect(r.stdout).toContain("not ready: 2 waiting on dependencies");
+  });
+
+  test("pm next --json carries the model; --limit cuts it", async () => {
+    const root = await localRepo();
+    const all = await run(["next", "--json"], root);
+    expect(all.code).toBe(0);
+    expect(JSON.parse(all.stdout)).toMatchObject({ claims: "none", total: 2 });
+    const one = await run(["next", "--json", "--limit", "1"], root);
+    expect(JSON.parse(one.stdout).ready).toHaveLength(1);
+    expect(JSON.parse(one.stdout).total).toBe(2);
+  });
+
+  test("pm next --epic on an epic that is not active exits 0 and says so", async () => {
+    const root = await localRepo();
+    await setField(
+      join(root, "docs/pm/app-performance/epic.md"),
+      "status: in-progress",
+      "status: done",
+    );
+    const r = await run(["next", "--epic", "app-performance"], root);
+    expect(r.code).toBe(0);
+    expect(r.stdout).toContain("no active epics");
+    expect(r.stdout).toContain("left out: 1 done");
+  });
+
+  test("pm next --epic with an unknown slug exits 2 and names it", async () => {
+    const r = await run(["next", "--epic", "nope"], await localRepo());
+    expect(r.code).toBe(2);
+    expect(r.stderr).toContain("unknown epic nope");
+  });
+
+  test("pm next on a cold start prints the empty state, exit 0", async () => {
+    const dir = await makeTempDir("nopm");
+    await initGitRepo(dir);
+    const r = await run(["next"], dir);
+    expect(r.code).toBe(0);
+    expect(r.stdout).toContain("no active epics");
+  });
+
+  test("pm next reads a claimed epic from its worktree, like pm status", async () => {
+    const { a } = await remoteWithClones(await unclaimedSeed());
+    expect((await run(["claim", "app-performance"], a)).code).toBe(0);
+    const wt = worktreePath(a, "app-performance");
+    await setField(
+      join(wt, "docs/pm/app-performance/tasks/T01-benchmark-orders.md"),
+      "status: todo",
+      "status: in-progress",
+    );
+    const next = await run(["next"], a);
+    expect(next.stdout).toMatch(/^continue\n {2}app-performance\/T01\s/m);
+    const first = JSON.parse((await run(["next", "--json"], a)).stdout).ready.find(
+      (e: { epic: string }) => e.epic === "app-performance",
+    );
+    const status = JSON.parse((await run(["status", "--json"], a)).stdout) as {
+      rows: Array<{ slug: string; next: { id: string } | null }>;
+    };
+    expect(first?.id).toBe("T04");
+    expect(status.rows.find((r) => r.slug === "app-performance")?.next?.id).toBe(first?.id);
+  });
+
+  test("pm next never fetches or writes", async () => {
+    const { a, b } = await remoteWithClones(await unclaimedSeed());
+    const before = await gitOk(["rev-parse", "origin/main"], b);
+    const tree = await gitOk(["status", "--porcelain"], b);
+    await writeTree(a, { "notes.md": "later\n" });
+    await gitOk(["add", "-A"], a);
+    await gitOk(["commit", "-q", "-m", "later"], a);
+    await gitOk(["push", "-q", "origin", "main"], a);
+    const r = await run(["next", "--json"], b);
+    expect(r.code).toBe(0);
+    expect(JSON.parse(r.stdout).claims).toBe("last-fetch");
+    expect(await gitOk(["rev-parse", "origin/main"], b)).toBe(before);
+    expect(await gitOk(["status", "--porcelain"], b)).toBe(tree);
+  });
+
+  test("usage lists next", async () => {
+    const r = await run([], await localRepo());
+    expect(r.stderr).toMatch(/^ {2}next \[--epic SLUG\] \[--limit N\]/m);
+  });
+});

@@ -1,7 +1,8 @@
 import { basename } from "node:path";
 import { findCycle, milestoneOrder } from "./check";
-import { getList, getString } from "./contract";
-import { type EpicRecord, PM_DIR, type TaskDoc } from "./repo";
+import { getList, getString, type Session } from "./contract";
+import { type EpicRecord, PM_DIR, type PmRepo, type TaskDoc } from "./repo";
+import type { EpicStatusRow } from "./status";
 
 /** must 0, should 1, could 2; a missing or unknown priority ranks 9, below could. */
 export const PRIORITY_RANK: Record<string, number> = { must: 0, should: 1, could: 2 };
@@ -145,4 +146,196 @@ export function rankEpic(epic: EpicRecord): EpicRanking {
 export function nextTask(epic: EpicRecord): TaskDoc | null {
   const first = rankEpic(epic).ready[0];
   return first ? (epic.tasks.find((t) => t.id === first.id) ?? null) : null;
+}
+
+/** Ready rows `pm next` prints when --limit is not given. */
+export const NEXT_LIMIT = 10;
+const ACTIVE = new Set(["approved", "in-progress"]);
+
+export interface NextEntry extends RankedTask {
+  /** 1-based in ready; 0 in continuing */
+  rank: number;
+  epicStatus: string;
+  session: Session | null;
+  source: string;
+}
+
+export interface LeftOut {
+  slug: string;
+  status: string;
+  /** the epic status when it is not active, the dependency error, or "no epic.md" */
+  reason: string;
+}
+
+export interface NextReport {
+  /** where the sessions came from: no remote, or remote-tracking refs as the last fetch left them */
+  claims: "none" | "last-fetch";
+  /** slugs of the active epics that were ranked, by slug */
+  active: string[];
+  continuing: NextEntry[];
+  ready: NextEntry[];
+  /** every ready task before the limit */
+  total: number;
+  /** keys of todo tasks waiting on a dependency, in active epics */
+  waiting: string[];
+  blocked: string[];
+  leftOut: LeftOut[];
+}
+
+/** Where pm status read the epic from, as the board labels it. */
+export function epicSource(row: EpicStatusRow): string {
+  if (row.worktree) return `worktree ${basename(row.worktree)}`;
+  return row.from ? `branch ${row.from}` : "checkout";
+}
+
+/** Merges each epic's own order: take the epic whose head has the strongest effective, then own priority. */
+function merge(queues: { row: EpicStatusRow; tasks: RankedTask[] }[]): NextEntry[] {
+  const out: NextEntry[] = [];
+  const heads = queues.map((q) => ({ ...q, at: 0 }));
+  const key = (q: (typeof heads)[number]) => {
+    const t = q.tasks[q.at] as RankedTask;
+    return [rankOf(t.effective), rankOf(t.priority), q.row.status === "in-progress" ? 0 : 1];
+  };
+  for (;;) {
+    const live = heads.filter((q) => q.at < q.tasks.length);
+    if (live.length === 0) return out;
+    live.sort((a, b) => {
+      const ka = key(a);
+      const kb = key(b);
+      return (
+        (ka[0] as number) - (kb[0] as number) ||
+        (ka[1] as number) - (kb[1] as number) ||
+        (ka[2] as number) - (kb[2] as number) ||
+        a.row.slug.localeCompare(b.row.slug)
+      );
+    });
+    const q = live[0] as (typeof heads)[number];
+    const t = q.tasks[q.at] as RankedTask;
+    q.at++;
+    out.push({
+      ...t,
+      rank: 0,
+      epicStatus: q.row.status,
+      session: q.row.session,
+      source: epicSource(q.row),
+    });
+  }
+}
+
+export function buildNext(
+  source: PmRepo,
+  rows: EpicStatusRow[],
+  opts: { claims: "none" | "last-fetch"; epic?: string; limit?: number },
+): NextReport {
+  const bySlug = new Map(rows.map((r) => [r.slug, r]));
+  const leftOut: LeftOut[] = [];
+  const ranked: { row: EpicStatusRow; ranking: EpicRanking }[] = [];
+  for (const e of source.epics) {
+    if (opts.epic !== undefined && e.slug !== opts.epic) continue;
+    const row = bySlug.get(e.slug);
+    if (!e.epic || !row) {
+      leftOut.push({ slug: e.slug, status: row?.status ?? "unknown", reason: "no epic.md" });
+    } else if (!ACTIVE.has(row.status)) {
+      leftOut.push({ slug: e.slug, status: row.status, reason: row.status });
+    } else {
+      const ranking = rankEpic(e);
+      if (ranking.error) leftOut.push({ slug: e.slug, status: row.status, reason: ranking.error });
+      else ranked.push({ row, ranking });
+    }
+  }
+  leftOut.sort((a, b) => a.slug.localeCompare(b.slug));
+  const ready = merge(ranked.map(({ row, ranking }) => ({ row, tasks: ranking.ready }))).map(
+    (e, i) => ({ ...e, rank: i + 1 }),
+  );
+  const keysOf = (pick: (r: EpicRanking) => string[]) =>
+    ranked.flatMap(({ ranking }) => pick(ranking).map((id) => `${ranking.slug}/${id}`));
+  return {
+    claims: opts.claims,
+    active: ranked.map(({ row }) => row.slug).sort(),
+    continuing: merge(ranked.map(({ row, ranking }) => ({ row, tasks: ranking.continuing }))),
+    ready: opts.limit === undefined ? ready : ready.slice(0, opts.limit),
+    total: ready.length,
+    waiting: keysOf((r) => r.waiting),
+    blocked: keysOf((r) => r.blocked),
+    leftOut,
+  };
+}
+
+export function notReadyLine(r: NextReport): string | null {
+  const parts: string[] = [];
+  if (r.waiting.length > 0) parts.push(`${r.waiting.length} waiting on dependencies`);
+  if (r.blocked.length > 0) parts.push(`${r.blocked.length} blocked (${r.blocked.join(", ")})`);
+  return parts.length > 0 ? `not ready: ${parts.join(", ")}` : null;
+}
+
+const STATUS_ORDER = ["draft", "done", "abandoned"];
+
+export function leftOutLine(r: NextReport): string | null {
+  if (r.leftOut.length === 0) return null;
+  const counts = new Map<string, number>();
+  const named: string[] = [];
+  for (const l of r.leftOut) {
+    if (l.reason === l.status) counts.set(l.status, (counts.get(l.status) ?? 0) + 1);
+    else if (l.reason === "no epic.md") named.push(`${l.slug}: no epic.md`);
+    else named.push(`${l.slug}: ${l.reason}, run pm check`);
+  }
+  const statuses = [...counts.keys()].sort((a, b) => {
+    const ia = STATUS_ORDER.indexOf(a);
+    const ib = STATUS_ORDER.indexOf(b);
+    return (
+      (ia < 0 ? STATUS_ORDER.length : ia) - (ib < 0 ? STATUS_ORDER.length : ib) ||
+      a.localeCompare(b)
+    );
+  });
+  const counted = statuses.map((s) => {
+    const n = counts.get(s) ?? 0;
+    return s === "draft" ? `${n} draft epic${n === 1 ? "" : "s"}` : `${n} ${s}`;
+  });
+  return `left out: ${[counted.join(", "), ...named].filter(Boolean).join("; ")}`;
+}
+
+/** `unblocks T03, T04, T05 +1 (must)`, or null when nothing lifts the task. */
+export function unblocksText(t: RankedTask): string | null {
+  if (t.unblocks.length === 0) return null;
+  const shown = t.unblocks.slice(0, 3).join(", ");
+  const more = t.unblocks.length > 3 ? ` +${t.unblocks.length - 3}` : "";
+  return `unblocks ${shown}${more} (${t.effective})`;
+}
+
+export function formatNext(r: NextReport): string {
+  const lines: string[] = [];
+  const all = [...r.continuing, ...r.ready];
+  const width = (pick: (e: NextEntry) => string) => Math.max(0, ...all.map((e) => pick(e).length));
+  const w = {
+    rank: String(r.ready.length).length,
+    key: width((e) => e.key),
+    title: width((e) => e.title),
+    milestone: width((e) => e.milestone || "-"),
+    priority: width((e) => e.priority || "-"),
+  };
+  const cells = (e: NextEntry, extra: (string | null)[]) =>
+    [
+      e.key.padEnd(w.key),
+      e.title.padEnd(w.title),
+      (e.milestone || "-").padEnd(w.milestone),
+      (e.priority || "-").padEnd(w.priority),
+      ...extra.filter((x): x is string => Boolean(x)),
+    ]
+      .join("  ")
+      .trimEnd();
+  const tail = (e: NextEntry) => [
+    unblocksText(e),
+    e.owner && e.owner !== "unassigned" ? `owner: ${e.owner}` : null,
+  ];
+  if (r.continuing.length > 0) {
+    lines.push("continue");
+    for (const e of r.continuing) lines.push(`  ${cells(e, ["in progress", ...tail(e)])}`);
+  }
+  if (r.total > 0) {
+    lines.push(`ready (${r.ready.length} of ${r.total})`);
+    for (const e of r.ready)
+      lines.push(`  ${String(e.rank).padStart(w.rank)}  ${cells(e, tail(e))}`);
+  } else lines.push(r.active.length > 0 ? "ready: none" : "no active epics");
+  for (const line of [notReadyLine(r), leftOutLine(r)]) if (line) lines.push(line);
+  return `${lines.join("\n")}\n`;
 }
