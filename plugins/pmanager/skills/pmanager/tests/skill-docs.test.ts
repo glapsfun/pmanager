@@ -233,3 +233,32 @@ test("the docs teach breaks: and its rules", () => {
   expect(flat(read("references/research.md"))).toContain("give that task `breaks: [<repo id>]`");
   expect(flat(read("references/commands.md"))).toContain("breaking changes E-BRK-001…002");
 });
+
+const commandRow = (name: string): string =>
+  read("references/commands.md")
+    .split("\n")
+    .find((l) => l.startsWith(`| \`${name}`)) ?? "";
+
+test("commands.md has a next row that never fetches", () => {
+  expect(read("references/commands.md")).toMatch(
+    /^\| `next \[--epic SLUG\] \[--limit N\] \[--json\]`/m,
+  );
+  expect(commandRow("next")).toContain("never fetches");
+  expect(commandRow("next")).toContain("unknown epic");
+});
+
+test("the status row names the lift and the dependency-error next", () => {
+  expect(commandRow("status")).toContain("unblocks");
+  expect(commandRow("status")).toContain("next: none (dependency errors, run pm check)");
+});
+
+test("SKILL.md answers what's next with pm next and keeps RICE for which epic first", () => {
+  expect(SKILL).toMatch(/"what's next"[^\n]*`pm next`/);
+  expect(SKILL).toMatch(
+    /\| `references\/prioritization\.md` \|[^\n]*which epic first[^\n]*never for "what's next"/,
+  );
+});
+
+test("tracking.md takes the suggested next task from pm next --epic", () => {
+  expect(read("references/tracking.md")).toContain("pm next --epic <slug>");
+});
