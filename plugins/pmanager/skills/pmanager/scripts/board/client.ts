@@ -12,6 +12,8 @@ import {
   goneText,
   isFiltered,
   type LoadState,
+  nextUp,
+  nextUpText,
   type Outcome,
   POLL_MS,
   parseHash,
@@ -21,6 +23,7 @@ import {
   statusText,
   type ViewState,
 } from "../board-view";
+import type { NextEntry } from "../next";
 
 const LOADING = "Reading docs/pm and each epic’s worktree or branch…";
 const PRIORITIES = ["must", "should", "could"];
@@ -32,6 +35,8 @@ let view: ViewState = parseHash(location.hash);
 let refreshing = false;
 let filtersOpen = false;
 let pendingFocus: string | null = null;
+/** where focus goes when the detail closes: the card or Next up entry that opened it */
+let returnFocus: string | null = null;
 const narrow = window.matchMedia("(max-width: 640px)");
 
 function h<K extends keyof HTMLElementTagNameMap>(
@@ -73,13 +78,15 @@ function setView(next: Partial<ViewState>): void {
   render();
 }
 
-function openTask(key: string): void {
+function openTask(key: string, back = `card:${key}`): void {
+  returnFocus = back;
   pendingFocus = "detail-heading";
   setView({ selected: key });
 }
 
 function closeTask(): void {
-  pendingFocus = view.selected ? `card:${view.selected}` : null;
+  pendingFocus = view.selected ? (returnFocus ?? `card:${view.selected}`) : null;
+  returnFocus = null;
   setView({ selected: null });
 }
 
@@ -301,6 +308,42 @@ function card(t: BoardTask): HTMLElement {
   );
 }
 
+function nextUpItem(e: NextEntry): HTMLElement {
+  const t = nextUpText(e);
+  const props: Record<string, string> = { class: "next-up-item", "data-focus": `next:${e.key}` };
+  if (view.selected === e.key) props["aria-current"] = "true";
+  return button(
+    [
+      e.rank > 0 && h("span", { class: "next-up-rank" }, String(e.rank)),
+      h("span", { class: "mono" }, t.ident),
+      h("span", { class: "card-title" }, e.title),
+      h("span", { class: "card-meta" }, e.rank > 0 ? t.meta : `${t.meta} · in progress`),
+      t.reason && h("span", { class: "card-line" }, t.reason),
+    ],
+    () => openTask(e.key, `next:${e.key}`),
+    props,
+  );
+}
+
+function nextUpSection(s: BoardSnapshot): HTMLElement {
+  const n = nextUp(s, view);
+  const list = h("div", { class: "next-up-list" });
+  if (n.empty) for (const line of n.empty) list.append(h("p", { class: "muted" }, line));
+  for (const e of [...n.continuing, ...n.ready]) list.append(nextUpItem(e));
+  return h(
+    "section",
+    { class: "next-up", "aria-labelledby": "next-up-heading" },
+    h(
+      "div",
+      { class: "section-head" },
+      h("h2", { id: "next-up-heading" }, "Next up"),
+      h("p", { class: "muted" }, "Ready to pick, in pm next order"),
+    ),
+    list,
+    n.more > 0 && h("p", { class: "muted" }, `+${n.more} more ready`),
+  );
+}
+
 function board(s: BoardSnapshot): HTMLElement {
   const cols = columns(s, view);
   const tabs = h("nav", { class: "tabs", "aria-label": "Status" });
@@ -438,7 +481,7 @@ function render(): void {
     if (view.selected && narrow.matches) {
       parts.push(detail(snap, view.selected));
     } else {
-      parts.push(epicsSection(snap), filters(snap));
+      parts.push(epicsSection(snap), filters(snap), nextUpSection(snap));
       parts.push(
         h(
           "div",

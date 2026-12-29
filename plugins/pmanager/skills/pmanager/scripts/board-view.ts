@@ -1,6 +1,8 @@
 // Shared by the browser bundle and the tests: no Node APIs, and board.ts is imported for types only.
 import type { BoardEpic, BoardSnapshot, BoardStatus, BoardTask } from "./board";
 import { TASK_STATUSES } from "./contract";
+import type { NextEntry } from "./next";
+import { leftOutLine, notReadyLine, unblocksText } from "./next-text";
 
 export const POLL_MS = 3000;
 
@@ -264,4 +266,45 @@ export function problemBanner(s: LoadState): { title: string; text: string } | n
       ? STOPPED_TEXT(s.snap.readAt)
       : "The board process is not running. Start it again with pm board.",
   };
+}
+
+/** Ready rows the board's Next up list shows after the filters. */
+export const NEXT_UP_COUNT = 5;
+
+export interface NextUp {
+  continuing: NextEntry[];
+  ready: NextEntry[];
+  /** filtered ready rows past NEXT_UP_COUNT */
+  more: number;
+  /** lines to show instead of rows when nothing is left; null when there are rows */
+  empty: string[] | null;
+}
+
+/** The pm next ranking under the page's filters: epic, own priority, and the epic's repos. */
+export function nextUp(s: BoardSnapshot, v: ViewState): NextUp {
+  const repos = new Map(s.epics.map((e) => [e.slug, e.repos]));
+  const keep = (e: NextEntry) =>
+    (!v.epic || e.epic === v.epic) &&
+    (!v.priority || e.priority === v.priority) &&
+    (!v.repo || (repos.get(e.epic) ?? []).includes(v.repo));
+  const continuing = s.next.continuing.filter(keep);
+  const ready = s.next.ready.filter(keep);
+  const shown = ready.slice(0, NEXT_UP_COUNT);
+  let empty: string[] | null = null;
+  if (continuing.length === 0 && ready.length === 0) {
+    const any = s.next.continuing.length > 0 || s.next.ready.length > 0;
+    if (isFiltered(v) && any) empty = ["No ready task matches the filters."];
+    else {
+      const lines = [notReadyLine(s.next), leftOutLine(s.next)].filter(
+        (l): l is string => l !== null,
+      );
+      empty = lines.length > 0 ? lines : ["Nothing to pick."];
+    }
+  }
+  return { continuing, ready: shown, more: ready.length - shown.length, empty };
+}
+
+export function nextUpText(e: NextEntry): { ident: string; meta: string; reason: string | null } {
+  const meta = [e.milestone, e.priority].filter(Boolean).join(" · ");
+  return { ident: e.key, meta: meta || "-", reason: unblocksText(e) };
 }

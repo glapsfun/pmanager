@@ -361,6 +361,40 @@ dd {
   align-self: center;
 }
 
+/* next up */
+.next-up-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.next-up-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid #e4e4e7;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #18181b;
+  text-align: left;
+  cursor: pointer;
+}
+
+.next-up-item[aria-current="true"] {
+  border-color: #1d4ed8;
+  box-shadow: 0 0 0 1px #1d4ed8;
+}
+
+.next-up-rank {
+  min-width: 1.5em;
+  font-weight: 600;
+  color: #1d4ed8;
+}
+
 /* board */
 .board-row {
   display: flex;

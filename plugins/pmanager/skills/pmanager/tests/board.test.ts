@@ -238,3 +238,25 @@ test("the snapshot carries the workspace, read time and safe body HTML", async (
   expect(t02?.html).toContain("<h2>Context</h2>");
   expect(t02?.html).not.toContain("<h1");
 });
+
+test("the snapshot's next list agrees with pm status and the next marker", async () => {
+  const root = await workspace();
+  await setTask(root, "checkout-redesign", T01, { status: "done" });
+  const s = await read(root);
+  const named = s.epics.filter((e) => e.next !== null);
+  expect(named.length).toBeGreaterThan(1);
+  for (const e of named) {
+    expect(s.next.ready.find((x) => x.epic === e.slug)?.id).toBe(e.next?.id as string);
+    expect(s.tasks.find((t) => t.epic === e.slug && t.next)?.id).toBe(e.next?.id as string);
+  }
+});
+
+test("a claimed epic's worktree edit moves it into continue", async () => {
+  const root = await workspace();
+  expect((await runPm(["claim", "app-performance", "--harness", "h"], root, ENV)).code).toBe(0);
+  await setTask(worktreePath(root, "app-performance"), "app-performance", T01, {
+    status: "in-progress",
+  });
+  const s = await read(root);
+  expect(s.next.continuing.map((e) => e.key)).toContain("app-performance/T01");
+});
