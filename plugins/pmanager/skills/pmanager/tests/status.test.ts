@@ -35,6 +35,12 @@ async function setStatus(root: string, file: string, to: string) {
   await Bun.write(p, (await readFile(p, "utf8")).replace("status: todo", `status: ${to}`));
 }
 
+/** T01 is a prerequisite of T02 (must) in the fixture; cut that edge so the lift stays out of a test. */
+async function dropT02Dependency(root: string) {
+  const p = join(root, "docs/pm/app-performance/tasks/T02-add-order-items-index.md");
+  await Bun.write(p, (await readFile(p, "utf8")).replace("depends-on: [T01]", "depends-on: []"));
+}
+
 async function firstEpic(root: string) {
   const repo = await loadPmRepo(root);
   const epic = repo.epics[0];
@@ -59,12 +65,14 @@ describe("nextTask", () => {
   });
   test("a ready task of an earlier milestone comes before a higher priority in a later one", async () => {
     const root = await fixture();
+    await dropT02Dependency(root);
     const p = join(root, "docs/pm/app-performance/tasks/T01-benchmark-orders.md");
     await Bun.write(p, (await readFile(p, "utf8")).replace("priority: must", "priority: could"));
     expect(nextTask(await firstEpic(root))?.id).toBe("T01");
   });
   test("within one milestone, priority decides before id", async () => {
     const root = await fixture();
+    await dropT02Dependency(root);
     const dir = join(root, "docs/pm/app-performance/tasks");
     const t01 = join(dir, "T01-benchmark-orders.md");
     const t04 = join(dir, "T04-restore-pagination.md");
@@ -250,6 +258,24 @@ describe("buildStatus", () => {
     expect(text).toContain("app-performance");
     expect(text).toContain("blocked: T02");
     expect(text).toContain("next: T01");
+  });
+  test("an epic with a dependency cycle has no next and says why", async () => {
+    const root = await fixture();
+    const dir = join(root, "docs/pm/app-performance/tasks");
+    const t02 = join(dir, "T02-add-order-items-index.md");
+    await Bun.write(
+      t02,
+      (await readFile(t02, "utf8")).replace("depends-on: [T01]", "depends-on: [T03]"),
+    );
+    const report = buildStatus(await loadPmRepo(root), null, "none", OPTS);
+    const row = report.rows[0];
+    expect(row?.next).toBeNull();
+    expect(row?.dependencyError).toBe("dependency cycle T02 -> T03 -> T02");
+    expect(formatStatus(report)).toContain("  next: none (dependency errors, run pm check)\n");
+  });
+  test("rows of an epic with sound dependencies carry no dependency error", async () => {
+    const report = buildStatus(await loadPmRepo(await fixture()), null, "none", OPTS);
+    expect(report.rows[0]?.dependencyError).toBeNull();
   });
 });
 
