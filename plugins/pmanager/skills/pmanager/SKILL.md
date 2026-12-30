@@ -114,8 +114,11 @@ continue.
   search); skip Phases 1–5. A claimed epic's documents live in the
   worktree on the `worktree:` line of its `pm status` row; read and edit
   them there.
-- **Status query** — "where are we on…", "what's next" → answer from
-  `pm status` + the epic's plan/tasks; write nothing unless asked.
+- **Status query** — "where are we on…" → answer from `pm status` + the
+  epic's plan/tasks; write nothing unless asked.
+  For "what's next", run `pm next` (`pm next --epic <slug>` for one epic)
+  and give its top line first, reading no plan or task file unless the
+  user asks about a task, and never prioritization.md.
 - **Claim management** — "release the argocd epic", "take over
   infra-netbird-vm" → run `release` or `claim --takeover` per
   `references/commands.md`, confirm in one line, write nothing else. A
@@ -365,6 +368,6 @@ pick up, and the path of `plan.md`. No task table.
 | `references/epic.template.md` | Phase 2 (read with research.md), used in Phase 4 (epic structure) |
 | `references/plan.template.md` | Phase 5 (Phase 2 in a non-interactive run), together with task.template.md and prioritization.md |
 | `references/task.template.md` | Phase 5 — task structure and INVEST checklist |
-| `references/prioritization.md` | Phase 5 (MoSCoW within an epic); status queries that rank across epics (RICE / impact-effort) |
+| `references/prioritization.md` | Phase 5 (MoSCoW within an epic); "which epic first" questions (RICE / impact-effort); never for "what's next", which is `pm next` |
 | `references/tracking.md` | Update mode — status transitions, `pm verify` for done claims, changelog rules, INDEX refresh |
 | `references/memo.template.md` | Phase 5 on a cold start, with the other Phase 5 reads (memo skeleton) |

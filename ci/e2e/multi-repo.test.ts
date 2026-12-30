@@ -254,6 +254,17 @@ describe("mid-flight epic", () => {
     expect(block).toContain("blocked: T07");
     expect(block).toContain("next: T03");
   });
+
+  test("pm next lists the staging epic's T03 as its first ready task, like status", async () => {
+    const r = await pm(ws.manager, "next", "--json");
+    expect(r.code).toBe(0);
+    const report = JSON.parse(r.stdout) as {
+      ready: { epic: string; id: string }[];
+      continuing: { key: string }[];
+    };
+    expect(report.ready.find((e) => e.epic === SLUG)?.id).toBe("T03");
+    expect(report.continuing.map((e) => e.key)).toContain(`${SLUG}/T04`);
+  });
 });
 
 describe("claims", () => {

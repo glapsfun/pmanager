@@ -856,7 +856,7 @@ export async function epicCarriers(
   return new Map(names.map((n) => [n, r.carriers.filter((c) => matchesPackage(n, c))]));
 }
 
-function findCycle(epic: EpicRecord): string[] | null {
+export function findCycle(epic: EpicRecord): string[] | null {
   const deps = new Map(epic.tasks.map((t) => [t.id, getList(t.frontmatter, "depends-on")]));
   const state = new Map<string, 1 | 2>();
   const stack: string[] = [];

@@ -37,3 +37,22 @@ test("narrow screens get compact epic rows and a filter toggle", () => {
   expect(narrow).toMatch(/\.epic-summary\s*\{[^}]*display:\s*block/);
   expect(narrow).toMatch(/\.filters-toggle\s*\{[^}]*display:\s*flex/);
 });
+
+test("the Next up list sits before the board row, opens details and returns focus", () => {
+  expect(client).toContain('class: "next-up"');
+  expect(client).toContain('"Next up"');
+  expect(client).toContain("nextUp(");
+  expect(client).toMatch(/"data-focus": `next:\$\{e\.key\}`/);
+  expect(client).toMatch(/openTask\(e\.key, `next:\$\{e\.key\}`\)/);
+  expect(client).toMatch(/function openTask\(key: string, back = `card:\$\{key\}`\)/);
+  expect(client).toMatch(/pendingFocus = view\.selected \? \(?returnFocus/);
+  expect(client.indexOf("nextUpSection(snap)")).toBeLessThan(
+    client.indexOf('{ class: "board-row" }'),
+  );
+  expect(client.indexOf("filters(snap)")).toBeLessThan(client.indexOf("nextUpSection(snap)"));
+});
+
+test("Next up entries are tap-sized buttons with the shared focus ring", () => {
+  expect(css).toMatch(/\.next-up-item\s*\{[^}]*min-height:\s*44px/);
+  expect(client).toMatch(/button\(\s*\[[^\]]*\],\s*\(\) => openTask\(e\.key/);
+});

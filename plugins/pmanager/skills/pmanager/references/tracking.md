@@ -133,5 +133,6 @@ durable was learned, `pm render --epic <slug> --session <id>`, `pm check
 --epic <slug>` to exit 0, then the scoped commit and push of `pm/<slug>` per
 `memory.md` (the single source for the command and its rules). Post a
 compact status after: the `pm status` line for the epic, tasks by status,
-current blockers, suggested next task (respecting `depends-on`, then
-milestone order, then priority).
+current blockers, suggested next task (the first ready line
+`pm next --epic <slug>` prints: milestone order, then priority, where a
+task that unblocks must work counts as must).

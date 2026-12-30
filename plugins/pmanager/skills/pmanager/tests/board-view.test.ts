@@ -14,6 +14,9 @@ import {
   goneText,
   hhmm,
   isFiltered,
+  NEXT_UP_COUNT,
+  nextUp,
+  nextUpText,
   parseHash,
   problemBanner,
   problemsTitle,
@@ -22,6 +25,7 @@ import {
   statusText,
   type ViewState,
 } from "../scripts/board-view";
+import type { NextEntry, NextReport } from "../scripts/next";
 
 function epic(slug: string, over: Partial<BoardEpic>): BoardEpic {
   return {
@@ -126,6 +130,43 @@ function snap(over: Partial<BoardSnapshot> = {}): BoardSnapshot {
       task("b/T01", { status: "done", criteria: { checked: 2, total: 2, unverified: false } }),
     ],
     problems: [],
+    next: report(),
+    ...over,
+  };
+}
+
+function report(over: Partial<NextReport> = {}): NextReport {
+  return {
+    claims: "last-fetch",
+    active: [],
+    continuing: [],
+    ready: [],
+    total: 0,
+    waiting: [],
+    blocked: [],
+    leftOut: [],
+    ...over,
+  };
+}
+
+function entry(key: string, over: Partial<NextEntry> = {}): NextEntry {
+  const [slug = "", id = ""] = key.split("/");
+  return {
+    key,
+    epic: slug,
+    id,
+    title: `Task ${key}`,
+    status: "todo",
+    milestone: "M1",
+    priority: "should",
+    effective: "should",
+    unblocks: [],
+    owner: "unassigned",
+    file: `docs/pm/${slug}/tasks/${id}-x.md`,
+    rank: 0,
+    epicStatus: "in-progress",
+    session: null,
+    source: "checkout",
     ...over,
   };
 }
@@ -356,5 +397,89 @@ describe("narrow screens", () => {
     expect(filterSummary(view({ epic: "a", priority: "must", repo: "pm-example/infra" }))).toBe(
       "Filters: a, must, pm-example/infra",
     );
+  });
+});
+
+describe("nextUp", () => {
+  const ranked = (es: NextEntry[]) => es.map((e, i) => ({ ...e, rank: i + 1 }));
+  const seven = () =>
+    snap({
+      epics: [epic("alpha", { repos: ["acme/webshop"] }), epic("beta", { repos: ["acme/infra"] })],
+      next: report({
+        active: ["alpha", "beta"],
+        continuing: [entry("beta/T09", { status: "in-progress" })],
+        ready: ranked([
+          entry("beta/T07", { priority: "must", effective: "must" }),
+          ...["alpha/T01", "alpha/T02", "alpha/T03", "beta/T01", "beta/T02", "alpha/T04"].map((k) =>
+            entry(k),
+          ),
+        ]),
+        total: 7,
+      }),
+    });
+
+  test("nextUp takes five ready rows and counts the rest", () => {
+    const n = nextUp(seven(), view());
+    expect(NEXT_UP_COUNT).toBe(5);
+    expect(n.ready.map((e) => e.key)).toEqual([
+      "beta/T07",
+      "alpha/T01",
+      "alpha/T02",
+      "alpha/T03",
+      "beta/T01",
+    ]);
+    expect(n.more).toBe(2);
+    expect(n.continuing.map((e) => e.key)).toEqual(["beta/T09"]);
+    expect(n.empty).toBeNull();
+  });
+
+  test("nextUp applies epic, priority and repo filters before cutting", () => {
+    expect(nextUp(seven(), view({ priority: "must" })).ready.map((e) => e.key)).toEqual([
+      "beta/T07",
+    ]);
+    const web = nextUp(seven(), view({ repo: "acme/webshop" }));
+    expect(web.ready.map((e) => e.key)).toEqual([
+      "alpha/T01",
+      "alpha/T02",
+      "alpha/T03",
+      "alpha/T04",
+    ]);
+    expect(web.continuing).toEqual([]);
+    expect(web.more).toBe(0);
+    const beta = nextUp(seven(), view({ epic: "beta" }));
+    expect(beta.ready.every((e) => e.epic === "beta")).toBe(true);
+    expect(beta.continuing.map((e) => e.key)).toEqual(["beta/T09"]);
+  });
+
+  test("nextUp says the filters left nothing", () => {
+    expect(nextUp(seven(), view({ priority: "could" })).empty).toEqual([
+      "No ready task matches the filters.",
+    ]);
+  });
+
+  test("nextUp with nothing ready shows the pm next lines", () => {
+    const s = snap({
+      next: report({
+        active: ["a"],
+        waiting: ["a/T02"],
+        leftOut: [{ slug: "c", status: "draft", reason: "draft" }],
+      }),
+    });
+    expect(nextUp(s, view()).empty).toEqual([
+      "not ready: 1 waiting on dependencies",
+      "left out: 1 draft epic",
+    ]);
+    expect(nextUp(snap(), view()).empty).toEqual(["Nothing to pick."]);
+  });
+
+  test("nextUpText shows the lift", () => {
+    const e = entry("alpha/T02", { effective: "must", unblocks: ["T03", "T04"] });
+    expect(nextUpText(e)).toEqual({
+      ident: "alpha/T02",
+      meta: "M1 · should",
+      reason: "unblocks T03, T04 (must)",
+    });
+    expect(nextUpText(entry("alpha/T01", { milestone: "", priority: "" })).meta).toBe("-");
+    expect(nextUpText(entry("alpha/T01")).reason).toBeNull();
   });
 });

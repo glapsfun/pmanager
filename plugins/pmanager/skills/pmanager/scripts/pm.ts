@@ -9,8 +9,9 @@ import { EPIC_TYPES, parseDoc, sessionOf } from "./contract";
 import { listEpicCopies, readEpicCopy } from "./copies";
 import { draftClaim } from "./draft";
 import { countBySeverity, formatFindings } from "./findings";
-import { commitPaths, git, pushSetUpstream, repoRoot } from "./git";
+import { commitPaths, git, hasRemote, pushSetUpstream, repoRoot } from "./git";
 import { buildHandoff, loadLocalRepoMap, readLocalRepoMap, repoMapPmDir } from "./handoff";
+import { buildNext, formatNext, NEXT_LIMIT } from "./next";
 import {
   addProject,
   availability,
@@ -70,6 +71,8 @@ commands
   record <slug> --harness NAME [--session ID] --kind spec|update -m MSG [--from FILE|-]
                                 write a bundle of documents, log, render, check, commit and push an epic
   status                        epics, owners, stale claims, next task
+  next [--epic SLUG] [--limit N]
+                                ranked tasks to pick next across active epics; never fetches
   board [--port N] [--no-open]  read-only task board on 127.0.0.1 in the browser; runs until Ctrl-C
   project add <path|url> [--id ID] [--name NAME]
                                 register a project in the manager's docs/pm/projects and map its checkout; commits nothing
@@ -88,7 +91,7 @@ flags
   --harness NAME                harness name recorded in claims (default: $PM_HARNESS, or claude-code when $CLAUDECODE is set)
   --path P                      git pathspec to scope research (repeatable)
   --repo NAME|PATH              target checkout: a docs/pm/.local/repos.json name or a path (default: this repo); research takes several
-  --limit N                     max entries per research/verify section (default 20)
+  --limit N                     max entries per research/verify section (default 20); next: ready rows shown (default 10)
   --budget N                    research: output budget in estimated tokens (default 1500, minimum 300)
   --full                        research: print every probe line, no pruning
   --no-gh                       skip the gh PR/issue probe
@@ -126,6 +129,8 @@ export interface Args {
   paths: string[];
   repos: string[];
   limit: number;
+  /** --limit was given; pm next has its own default */
+  limitGiven: boolean;
   budget: number;
   full: boolean;
   noGh: boolean;
@@ -170,6 +175,7 @@ export function parseArgs(argv: string[]): Args | null {
     paths: [],
     repos: [],
     limit: 20,
+    limitGiven: false,
     budget: DEFAULT_BUDGET,
     full: false,
     noGh: false,
@@ -246,6 +252,7 @@ export function parseArgs(argv: string[]): Args | null {
       const n = Number.parseInt(argv[++i] ?? "", 10);
       if (!Number.isFinite(n) || n < 1) return null;
       args.limit = n;
+      args.limitGiven = true;
     } else if (a === "--budget") {
       const n = Number.parseInt(argv[++i] ?? "", 10);
       if (!Number.isFinite(n) || n < MIN_BUDGET) return null;
@@ -646,7 +653,7 @@ export async function main(
     repo = await loadPmRepo(root);
   } catch {
     // a draft lives only in its worktree, so a cold-start checkout still has no docs/pm
-    const perEpic = ["status", "release", "handoff", "verify", "claim"].includes(args.cmd);
+    const perEpic = ["status", "next", "release", "handoff", "verify", "claim"].includes(args.cmd);
     const inWorktree =
       (args.cmd === "render" || args.cmd === "check") &&
       Boolean(args.epic) &&
@@ -789,6 +796,27 @@ export async function main(
         checkout,
       });
       out(args.json ? json(report) : formatStatus(report));
+      return 0;
+    }
+    case "next": {
+      // Offline by design: claims as the last fetch left them, never a fetch of its own.
+      const claims = (await hasRemote(root)) ? await readRemoteClaims(root) : null;
+      const { source, worktrees, checkout } = await statusSource(root, repo, claims);
+      const { rows } = buildStatus(source, claims, claims ? "ok" : "none", {
+        ...opts,
+        worktrees,
+        checkout,
+      });
+      if (args.epic && !source.epics.some((e) => e.slug === args.epic)) {
+        return fail(`unknown epic ${args.epic}`);
+      }
+      const limit = args.limitGiven ? args.limit : args.json ? undefined : NEXT_LIMIT;
+      const report = buildNext(source, rows, {
+        claims: claims ? "last-fetch" : "none",
+        epic: args.epic,
+        limit,
+      });
+      out(args.json ? json(report) : formatNext(report));
       return 0;
     }
     case "handoff": {

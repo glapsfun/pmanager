@@ -106,6 +106,10 @@ read-only page on 127.0.0.1 (port 7420, or `--port N`), opens it, and re-reads
 the planning files every few seconds until you press Ctrl-C. Changes still go
 through `/pmanager`.
 
+To see what to pick next without asking an agent, run
+`bun run <skill folder>/scripts/pm.ts next`: one ranked list of ready tasks
+across your active epics. It reads local files only and never fetches.
+
 ## What it will never do
 
 - Write plan or tasks before you approve the epic framing — with one

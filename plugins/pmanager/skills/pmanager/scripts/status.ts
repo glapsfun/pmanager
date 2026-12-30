@@ -1,12 +1,13 @@
 import { relative } from "node:path";
-import { isStale, milestoneOrder } from "./check";
+import { isStale } from "./check";
 import { CLAIM_PREFIX, claimBranch, type RemoteEpic, remoteEpicOf } from "./claim";
 import { getList, getString, type Session, sessionOf } from "./contract";
 import { repoWithEpicCopies } from "./copies";
 import { fetchOrigin, hasRemote, listFetchedBranches } from "./git";
+import { dependencyError, nextTask } from "./next";
 import { type Availability, formatAvailability } from "./projects";
 import { LOG_END, LOG_START, repoShortName, taskCounts } from "./render";
-import type { EpicRecord, PmRepo, TaskDoc } from "./repo";
+import type { PmRepo } from "./repo";
 import { worktreeFor } from "./worktree";
 
 /** slug -> epic as read from origin/pm/<slug>; null when the branch exists but the epic is unreadable. */
@@ -44,6 +45,8 @@ export async function statusSource(
   return { source, worktrees, checkout: new Set(repo.epics.map((e) => e.slug)) };
 }
 
+export { nextTask };
+
 export interface NextTask {
   id: string;
   title: string;
@@ -69,6 +72,8 @@ export interface EpicStatusRow {
   total: number;
   blocked: string[];
   next: NextTask | null;
+  /** why the epic's dependencies cannot be ranked (it then has no next), or null */
+  dependencyError: string | null;
   /** absolute path of this epic's worktree in this repo, when one exists */
   worktree: string | null;
   /** the pm/<slug> branch the epic was read from, when that is newer than this checkout's copy */
@@ -106,26 +111,6 @@ export function memoContext(raw: string): string {
   const head = raw.slice(0, heading < 0 ? start : heading).trimEnd();
   const tail = raw.slice(end).trim();
   return tail ? `${head}\n\n${tail}` : head;
-}
-
-const RANK: Record<string, number> = { must: 0, should: 1, could: 2 };
-
-export function nextTask(epic: EpicRecord): TaskDoc | null {
-  const status = new Map(epic.tasks.map((t) => [t.id, getString(t.frontmatter, "status") ?? ""]));
-  const ready = epic.tasks.filter(
-    (t) =>
-      status.get(t.id) === "todo" &&
-      getList(t.frontmatter, "depends-on").every((d) => status.get(d) === "done"),
-  );
-  const order = milestoneOrder(epic.plan);
-  // A milestone the plan does not list sorts after every listed one.
-  const stage = (t: TaskDoc) => {
-    const i = order.indexOf(getString(t.frontmatter, "milestone") ?? "");
-    return i < 0 ? order.length : i;
-  };
-  const rank = (t: TaskDoc) => RANK[getString(t.frontmatter, "priority") ?? ""] ?? 9;
-  ready.sort((a, b) => stage(a) - stage(b) || rank(a) - rank(b) || a.id.localeCompare(b.id));
-  return ready[0] ?? null;
 }
 
 export function buildStatus(
@@ -180,6 +165,7 @@ export function buildStatus(
             priority: getString(next.frontmatter, "priority") ?? "",
           }
         : null,
+      dependencyError: dependencyError(e),
       worktree: opts.worktrees?.get(e.slug) ?? null,
       from:
         e.source === "branch"
@@ -210,6 +196,7 @@ export function buildStatus(
       total: 0,
       blocked: [],
       next: null,
+      dependencyError: null,
       worktree: opts.worktrees?.get(slug) ?? null,
       from: null,
     });
@@ -243,7 +230,11 @@ export function formatStatus(report: StatusReport): string {
     if (r.worktree) lines.push(`  worktree: ${r.worktree}`);
     if (r.blocked.length > 0) lines.push(`  blocked: ${r.blocked.join(", ")}`);
     lines.push(
-      r.next ? `  next: ${r.next.id} ${r.next.title} (${r.next.priority})` : "  next: none ready",
+      r.next
+        ? `  next: ${r.next.id} ${r.next.title} (${r.next.priority})`
+        : r.dependencyError
+          ? "  next: none (dependency errors, run pm check)"
+          : "  next: none ready",
     );
   }
   if (report.projects.length > 0) {

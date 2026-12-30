@@ -9,6 +9,7 @@ import {
   splitFrontmatter,
   TASK_STATUSES,
 } from "./contract";
+import { buildNext, epicSource, type NextReport } from "./next";
 import { type EpicRecord, loadPmRepo, PM_DIR, type PmRepo, type TaskDoc } from "./repo";
 import {
   buildStatus,
@@ -89,6 +90,8 @@ export interface BoardSnapshot {
   epics: BoardEpic[];
   tasks: BoardTask[];
   problems: BoardProblem[];
+  /** the pm next ranking of the same read, uncut */
+  next: NextReport;
 }
 
 export interface BoardInput {
@@ -181,11 +184,7 @@ export function buildBoard(input: BoardInput): BoardSnapshot {
     remoteClaim: row.remoteClaim,
     remoteOnly: row.remoteOnly,
     stale: row.stale,
-    source: row.worktree
-      ? `worktree ${basename(row.worktree)}`
-      : row.from
-        ? `branch ${row.from}`
-        : "checkout",
+    source: epicSource(row),
     missingWorktree: input.prunable.get(row.slug) ?? null,
   }));
   const tasks: BoardTask[] = [];
@@ -213,6 +212,9 @@ export function buildBoard(input: BoardInput): BoardSnapshot {
     epics,
     tasks,
     problems,
+    next: buildNext(input.source, input.report.rows, {
+      claims: input.report.remote === "ok" ? "last-fetch" : "none",
+    }),
   };
   const version = Bun.hash(JSON.stringify(body)).toString(16);
   return { version, readAt: input.readAt, ...body };
